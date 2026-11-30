@@ -936,6 +936,12 @@ $('bulkDownload').onclick=()=>{
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='3A_ogrenci_giris_bilgileri.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
  $('bulkStatus').textContent='Giriş bilgileri indirildi. Bu dosyada öğrenci şifreleri bulunur; yalnızca güvenli ortamda saklayın.';
 };
+ const looksWrong=(subject,value)=>{
+   const codes=[...String(value).matchAll(/\b(MAT|FB|HB)\.3\./gi)].map(m=>m[1].toUpperCase());
+   if(!codes.length)return false;
+   if(subject===0)return codes.some(c=>c!=='');
+   return codes.some(c=>c!==['','MAT','FB','HB'][subject]);
+ };
 let parsedWeek=[];
 $('weeklyParse').onclick=()=>{
  const raw=$('weeklyText').value.replace(/<br\s*\/?>/gi,'\n').replace(/&nbsp;/gi,' ').replace(/\r/g,'').trim();
@@ -965,12 +971,7 @@ $('weeklyParse').onclick=()=>{
  };
  const outcomes=Array(4).fill('');
  const codePattern=[null,/\bMAT\.3\./i,/\bFB\.3\./i,/\bHB\.3\./i];
- const looksWrong=(subject,value)=>{
-   const codes=[...String(value).matchAll(/\b(MAT|FB|HB)\.3\./gi)].map(m=>m[1].toUpperCase());
-   if(!codes.length)return false;
-   if(subject===0)return codes.some(c=>c!=='');
-   return codes.some(c=>c!==['','MAT','FB','HB'][subject]);
- };
+
  // Önce yatay tabloyu (Markdown, sekmeyle ayrılmış Excel) destekle.
  const lines=raw.split('\n').map(x=>x.trim()).filter(Boolean);
  for(let i=0;i<lines.length;i++){
@@ -1019,7 +1020,9 @@ $('weeklyParse').onclick=()=>{
  msg('Önizleme oluşturuldu. Tarihi ve dört dersin metnini kontrol ederek taslak olarak kaydedin.');
 };
 $('weeklySave').onclick=async()=>{
- if(profile?.role!=='teacher')return;
+ if(profile?.role!=='teacher')return msg('Öğretmen oturumu gerekli.');
+ const button=$('weeklySave');button.disabled=true;button.textContent='Kaydediliyor…';msg('Haftalık plan kaydediliyor…');
+ try{
  const chosenDate=$('weekParsedDate')?.value;if(!chosenDate)return msg('Kaydetmeden önce haftanın başlangıç tarihini seçin.');parsedWeek.forEach(item=>item.week_start=chosenDate);
  document.querySelectorAll('[data-lesson]').forEach(el=>parsedWeek[Number(el.dataset.lesson)].outcome=el.value.trim());
  if(parsedWeek.some(x=>!x.outcome))return msg('Dört dersin öğrenme çıktısını doldurun. Eksik veya yanlış ders kazanımlarını kaydetmeyin.');
@@ -1041,6 +1044,7 @@ $('weeklySave').onclick=async()=>{
  if(!payload.length){try{const result=await generateForWeek(parsedWeek[0].week_start);msg('Haftalık plan kaydedildi. '+(fixedDrafts?fixedDrafts+' mevcut ders güncellendi. ':'')+result.created+' etkinlik oluşturuldu.'+(result.skipped.length?' Şablonu bulunmayan dersler: '+result.skipped.join(' | '):''))}catch(e){msg('Etkinlik üretimi: '+e.message)}await teacherView();return}
  const {error}=await db.from('lessons').insert(payload);
  if(error){msg(error.message)}else{try{const result=await generateForWeek(parsedWeek[0].week_start);msg(payload.length+' yeni ders taslak kaydedildi. '+fixedDrafts+' mevcut ders güncellendi. '+result.created+' etkinlik oluşturuldu.'+(result.skipped.length?' Şablonu bulunmayan dersler: '+result.skipped.join(' | '):''))}catch(e){msg('Dersler kaydedildi; bazı etkinlikler üretilemedi: '+e.message)}await teacherView()}
+ }catch(e){msg('Haftalık plan kaydetme hatası: '+(e.message||String(e)));}finally{button.disabled=false;button.textContent='Dört dersi taslak kaydet';}
 };
 
 async function renderStudentGameCategories(){
