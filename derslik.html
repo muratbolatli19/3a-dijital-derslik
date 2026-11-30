@@ -562,12 +562,32 @@ await showVideoParts();
  '<button type="button" class="alt" data-edit-lesson="'+esc(l.id)+'">✏️ Düzenle</button><button type="button" data-generate="'+esc(l.id)+'">✨ Etkinlik oluştur</button><button data-publish="'+esc(l.id)+'" data-value="'+(!l.published)+'">'+(l.published?'Yayından kaldır':'Yayınla')+'</button>'+
  (n>0?'<a href="ders-gorevleri.html?lesson='+encodeURIComponent(l.id)+'"><button class="alt" type="button">🚀 '+n+' etkinliği aç</button></a>':'')+'<button type="button" class="danger-soft" data-delete-activities="'+esc(l.id)+'" '+(n===0?'disabled':'')+'>Etkinlikleri sil</button><button type="button" class="danger" data-delete-lesson="'+esc(l.id)+'">Öğrenme Çıktısını ve etkinlikleri sil</button></div>'
  }).join(''):'Henüz ders bulunmuyor.';
- for(const card of Array.from($('teacherLessons').children)){
-  if(!card.classList.contains('panel'))continue;
-  const fold=document.createElement('details');fold.className='teacher-section';
-  const head=document.createElement('summary');head.textContent=card.querySelector('b')?.textContent||'Ders';
-  card.parentNode.insertBefore(fold,card);fold.append(head,card);
+ const lessonRoot=$('teacherLessons');
+ const weekGroups=new Map(),subjectOrder=['Türkçe','Matematik','Fen Bilimleri','Hayat Bilgisi'];
+ const cards=Array.from(lessonRoot.children);
+ (lessons||[]).forEach((l,index)=>{
+  const week=l.week_start||'Tarih belirtilmemiş';
+  if(!weekGroups.has(week))weekGroups.set(week,[]);
+  weekGroups.get(week).push({l,card:cards[index]});
+ });
+ for(const [week,entries] of weekGroups){
+  const group=document.createElement('details');group.className='teacher-section';group.style.margin='8px 0';
+  const summary=document.createElement('summary');
+  const elapsed=Math.round((Date.parse(week)-Date.parse('2026-11-23'))/604800000);
+  const number=Number.isFinite(elapsed)?elapsed+1:null;
+  const end=new Date(Date.parse(week)+4*86400000);
+  const fmt=d=>d.toLocaleDateString('tr-TR',{day:'numeric',month:'long',timeZone:'UTC'});
+  summary.textContent='📅 '+(number!==null?number+'. Hafta · '+fmt(new Date(week))+' – '+fmt(end):week)+' · '+entries.length+' ders';
+  group.append(summary);lessonRoot.append(group);
+  entries.sort((a,b)=>subjectOrder.indexOf(a.l.subject)-subjectOrder.indexOf(b.l.subject));
+  for(const {card} of entries){
+   if(!card)continue;
+   const fold=document.createElement('details');fold.className='teacher-section';
+   const head=document.createElement('summary');head.textContent=card.querySelector('b')?.textContent||'Ders';
+   fold.append(head,card);group.append(fold);
+  }
  }
+
 
  if(actError)msg('Etkinlik sayıları alınamadı: '+actError.message);
  document.querySelectorAll('[data-edit-lesson]').forEach(b=>b.onclick=()=>{
