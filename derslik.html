@@ -1026,22 +1026,21 @@ $('weeklySave').onclick=async()=>{
  for(let i=1;i<4;i++){if(looksWrong(i,parsedWeek[i].outcome))return msg(parsedWeek[i].subject+' için farklı derse ait bir kazanım kodu bulundu. Lütfen ilgili dersin gerçek kazanımını girin.');}
  const {data:existing,error:readError}=await db.from('lessons').select('id,subject,outcome,published').eq('week_start',parsedWeek[0].week_start).is('deleted_at',null);
  if(readError)return msg(readError.message);
- // Yalnızca daha önce yanlış ders koduyla kaydedilmiş, yayında olmayan taslakları düzelt.
+ // Aynı haftanın mevcut derslerini yeni plan metniyle güncelle; yayın durumunu koru.
  let fixedDrafts=0;
  for(const item of existing||[]){
-  const idx=['Türkçe','Matematik','Fen Bilimleri','Hayat Bilgisi'].indexOf(item.subject);
-  if(idx<=0||item.published||!looksWrong(idx,item.outcome))continue;
-  const replacement=parsedWeek[idx]?.outcome;
-  if(!replacement||looksWrong(idx,replacement))continue;
-  const {error:fixError}=await db.from('lessons').update({outcome:replacement,title:replacement.slice(0,100),explanation:replacement}).eq('id',item.id).eq('published',false);
-  if(fixError)return msg('Yanlış kaydedilen '+item.subject+' taslağı düzeltilemedi: '+fixError.message);
+  const replacement=parsedWeek.find(x=>x.subject===item.subject)?.outcome;
+  if(!replacement||replacement===item.outcome)continue;
+  const {data:updated,error:fixError}=await db.from('lessons').update({outcome:replacement,title:replacement.slice(0,100),explanation:replacement}).eq('id',item.id).select('id');
+  if(fixError||!updated?.length)return msg(item.subject+' güncellenemedi: '+(fixError?.message||'Güncelleme izni yok.'));
   fixedDrafts++;
  }
+
  const done=new Set((existing||[]).map(x=>x.subject));
  const payload=parsedWeek.filter(x=>!done.has(x.subject)).map(x=>({...x,title:x.outcome.slice(0,100),explanation:x.outcome,author_id:me.id,published:false}));
- if(!payload.length){try{const result=await generateForWeek(parsedWeek[0].week_start);msg('Mevcut taslaklar korundu. '+(fixedDrafts?fixedDrafts+' hatalı taslak düzeltildi. ':'')+result.created+' etkinlik oluşturuldu.'+(result.skipped.length?' Şablonu bulunmayan dersler: '+result.skipped.join(' | '):''))}catch(e){msg('Etkinlik üretimi: '+e.message)}await teacherView();return}
+ if(!payload.length){try{const result=await generateForWeek(parsedWeek[0].week_start);msg('Haftalık plan kaydedildi. '+(fixedDrafts?fixedDrafts+' mevcut ders güncellendi. ':'')+result.created+' etkinlik oluşturuldu.'+(result.skipped.length?' Şablonu bulunmayan dersler: '+result.skipped.join(' | '):''))}catch(e){msg('Etkinlik üretimi: '+e.message)}await teacherView();return}
  const {error}=await db.from('lessons').insert(payload);
- if(error){msg(error.message)}else{try{const result=await generateForWeek(parsedWeek[0].week_start);msg(payload.length+' ders taslak kaydedildi. '+result.created+' etkinlik oluşturuldu.'+(result.skipped.length?' Şablonu bulunmayan dersler: '+result.skipped.join(' | '):''))}catch(e){msg('Dersler kaydedildi; bazı etkinlikler üretilemedi: '+e.message)}await teacherView()}
+ if(error){msg(error.message)}else{try{const result=await generateForWeek(parsedWeek[0].week_start);msg(payload.length+' yeni ders taslak kaydedildi. '+fixedDrafts+' mevcut ders güncellendi. '+result.created+' etkinlik oluşturuldu.'+(result.skipped.length?' Şablonu bulunmayan dersler: '+result.skipped.join(' | '):''))}catch(e){msg('Dersler kaydedildi; bazı etkinlikler üretilemedi: '+e.message)}await teacherView()}
 };
 
 async function renderStudentGameCategories(){
