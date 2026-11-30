@@ -574,7 +574,7 @@ await showVideoParts();
   const group=document.createElement('details');group.className='teacher-section';group.style.margin='8px 0';
   const summary=document.createElement('summary');
   const elapsed=Math.round((Date.parse(week)-Date.parse('2026-11-23'))/604800000);
-  const number=Number.isFinite(elapsed)?elapsed+1:null;
+  const number=Number.isFinite(elapsed)?10+elapsed+(week<'2026-11-16'?1:0):null;
   const end=new Date(Date.parse(week)+4*86400000);
   const fmt=d=>d.toLocaleDateString('tr-TR',{day:'numeric',month:'long',timeZone:'UTC'});
   summary.textContent='📅 '+(number!==null?number+'. Hafta · '+fmt(new Date(week))+' – '+fmt(end):week)+' · '+entries.length+' ders';
