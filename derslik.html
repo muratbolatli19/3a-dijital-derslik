@@ -674,6 +674,17 @@ const gamePoints={};for(const x of gameScores||[])gamePoints[x.student_id]=(game
 const {data:lessonAwards}=await db.from('learning_awards').select('student_id,kind,points');
 const awarded={};for(const a of lessonAwards||[]){if(!awarded[a.student_id])awarded[a.student_id]={narration:0,video:0};awarded[a.student_id][a.kind]=(awarded[a.student_id][a.kind]||0)+a.points}
 const quizPoints={};for(const t of testScores||[])quizPoints[t.student_id]=(quizPoints[t.student_id]||0)+t.score;
+const leagueHost=$('readyGames');if(leagueHost){
+ const section=document.createElement('details');section.className='teacher-section';section.open=true;
+ const heading=document.createElement('summary');heading.textContent='🏆 Öğrenci Puanları ve Sınıf Sıralaması';section.append(heading);
+ const table=document.createElement('table');table.style.width='100%';table.innerHTML='<thead><tr><th>Sıra</th><th>Öğrenci</th><th>Oyun</th><th>Test</th><th>Ders</th><th>Toplam</th></tr></thead>';
+ const body=document.createElement('tbody');
+ const ranked=(students||[]).map(s=>{const game=gamePoints[s.id]||0,test=quizPoints[s.id]||0,lesson=(awarded[s.id]?.narration||0)+(awarded[s.id]?.video||0);return {name:s.display_name,game,test,lesson,total:game+test+lesson}}).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name,'tr'));
+ ranked.forEach((s,i)=>{const tr=document.createElement('tr');for(const v of [i+1,s.name,s.game,s.test,s.lesson,s.total]){const td=document.createElement('td');td.textContent=v;tr.append(td)}body.append(tr)});table.append(body);
+ const scroll=document.createElement('div');scroll.style.overflowX='auto';scroll.append(table);section.append(scroll);
+ const note=document.createElement('p');note.textContent='Kayıtlı oyun, test ve ders puanları. Yeni roket oyunu henüz merkezi puan kaydına bağlı değildir.';section.append(note);leagueHost.prepend(section);
+}
+
 
 const byStudent={};for(const x of records||[]){if(!byStudent[x.student_id])byStudent[x.student_id]={completed:0,attempts:0};byStudent[x.student_id].attempts++;if(x.status==='completed')byStudent[x.student_id].completed++}
 function renderTeacherReports(students,records,activityDetails,lessonDetails,tests,games,awards){
@@ -1086,7 +1097,7 @@ async function renderStudentGameCategories(){
    const label=document.createElement('span');label.textContent=game.title;
    const link=document.createElement('a');const url=String(game.url||'');
    if(!/^[a-z0-9-]+\.html$/i.test(url)&&url!=='https://saat-kasifleri-murat.muratbolatli19.chatgpt.site/')continue;
-   link.href=url;link.textContent='▶ Oyna';link.target='_blank';link.rel='noopener noreferrer';
+   link.href=url==='kelime-galaksisi-15.html'?url+'?v=5':url;link.textContent='▶ Oyna';link.target='_blank';link.rel='noopener noreferrer';
    item.append(label,link);content.append(item)
   }
   details.append(content);root.append(details);
