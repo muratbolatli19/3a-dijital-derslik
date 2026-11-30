@@ -295,11 +295,11 @@
       "id": "tr-kelime-galaksisi-15-v1",
       "kind": "game",
       "subject": "Türkçe",
-      "title": "🚀 Kelime Galaksisi – Eş Anlamlı Kelimeler (15 Görev)",
-      "description": "15 orta seviye görev · Üç gezegen, hareketli roket ve sesli geri bildirim.",
-      "learning_outcome": "Eş anlamlı kelimeler",
+      "title": "🚀 Kelime Galaksisi – Eş ve Zıt Anlamlılar",
+      "description": "İki bölüm · 15 eş ve 15 zıt anlamlı görev · Sürüklenebilir roket ve motor sesi.",
+      "learning_outcome": "Eş ve zıt anlamlı kelimeler",
       "url": "kelime-galaksisi-15.html",
-      "version": 1,
+      "version": 2,
       "visibility": "shared",
       "published": true
     }
