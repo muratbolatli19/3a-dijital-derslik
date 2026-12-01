@@ -302,6 +302,18 @@
       "version": 2,
       "visibility": "shared",
       "published": true
+    },
+    {
+      "id": "fb-fosil-avcilari-v1",
+      "kind": "game",
+      "subject": "Fen Bilimleri",
+      "title": "🦴 Fosil Avcıları – Geçmişin İzinde",
+      "description": "Dört keşif bölümü · Kazı, kemikler, fosilleşme ve müze · 200 puan",
+      "learning_outcome": "Fosil Oluşumu",
+      "url": "fosil-avcilari.html",
+      "version": 1,
+      "visibility": "shared",
+      "published": true
     }
   ]
 }
