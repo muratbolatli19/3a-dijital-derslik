@@ -1109,16 +1109,16 @@ async function renderStudentGameCategories(){
 }
 async function refreshReadingTeacherResults(){
  const root=$('readingTeacherResults');if(!root)return;const mirror=$('readingReportResults');
- const [res,profiles]=await Promise.all([db.from('reading_comprehension_results').select('student_id,story_id,score,completed_at').order('completed_at',{ascending:false}),db.from('profiles').select('id,display_name').eq('role','student')]);
- if(res.error||profiles.error){root.textContent='Rapor yüklenemedi: '+(res.error||profiles.error).message;if(mirror)mirror.textContent=root.textContent;return}
+ const [res,profiles,speeds]=await Promise.all([db.from('reading_comprehension_results').select('student_id,story_id,score,completed_at').order('completed_at',{ascending:false}),db.from('profiles').select('id,display_name').eq('role','student'),db.from('reading_speed_results').select('student_id,story_id,speed,measured_at')]);
+ if(res.error||profiles.error||speeds.error){root.textContent='Rapor yüklenemedi: '+(res.error||profiles.error||speeds.error).message;if(mirror)mirror.textContent=root.textContent;return}
  root.replaceChildren();
  const stories=['kayip-anahtar-1','kucuk-serce-1','fosil-1'];
  const table=document.createElement('table');table.style.cssText='width:100%;border-collapse:collapse';table.innerHTML='<thead><tr><th rowspan="2">Öğrenci</th><th colspan="2">Kayıp Anahtarın Sırrı</th><th colspan="2">Küçük Serçenin Büyük Yolculuğu</th><th colspan="2">Toprağın Altındaki Milyon Yıllık Sır</th><th rowspan="2">Hız farkı</th></tr><tr><th>Hız (kelime/dk)</th><th>Puan</th><th>Hız (kelime/dk)</th><th>Puan</th><th>Hız (kelime/dk)</th><th>Puan</th></tr></thead>';
  const body=document.createElement('tbody');
  for(const p of (profiles.data||[]).sort((a,b)=>a.display_name.localeCompare(b.display_name,'tr'))){
- const values=[p.display_name];for(const story of stories){const results=(res.data||[]).filter(x=>x.student_id===p.id&&x.story_id===story);values.push('Ölçüm yok',results.length?Math.max(...results.map(x=>Number(x.score)))+'/30':'Çözülmedi')}values.push('—');
+ const values=[p.display_name],measured=[];for(const story of stories){const results=(res.data||[]).filter(x=>x.student_id===p.id&&x.story_id===story);const m=(speeds.data||[]).find(x=>x.student_id===p.id&&x.story_id===story);if(m)measured.push(m.speed);values.push(m?String(m.speed):'Ölçüm yok',results.length?Math.max(...results.map(x=>Number(x.score)))+'/30':'Çözülmedi')}const diff=measured.length>=2?measured[measured.length-1]-measured[0]:null;values.push(diff===null?'—':(diff>0?'+':'')+diff);
  const tr=document.createElement('tr');for(const value of values){const td=document.createElement('td');td.textContent=value;td.style.cssText='padding:8px;border-bottom:1px solid #ddd';tr.append(td)}body.append(tr)}
- table.append(body);const scroll=document.createElement('div');scroll.style.overflowX='auto';scroll.append(table);root.append(scroll);const note=document.createElement('p');note.textContent='Geçmiş okuma anlama kayıtlarında hız ölçümü bulunmuyor. Puanlar metin başına en yüksek sonuçtur.';root.append(note);if(mirror)mirror.replaceChildren(scroll.cloneNode(true),note.cloneNode(true));
+ table.append(body);const scroll=document.createElement('div');scroll.style.overflowX='auto';scroll.append(table);root.append(scroll);const note=document.createElement('p');note.textContent='Hız: her metnin son kaydedilen ölçümü. Hız farkı: ilk ve son ölçülen hikâye arasındaki fark. Eski kayıtlarda hız bulunmayabilir.';root.append(note);if(mirror)mirror.replaceChildren(scroll.cloneNode(true),note.cloneNode(true));
 
 }
 $('refreshReadingTeacher').onclick=refreshReadingTeacherResults;$('refreshReadingReport').onclick=refreshReadingTeacherResults;
