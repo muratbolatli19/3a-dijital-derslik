@@ -1101,7 +1101,7 @@ async function renderStudentGameCategories(){
    const item=document.createElement('div');item.className='game-entry';
    const label=document.createElement('span');label.textContent=game.title;
    const link=document.createElement('a');const url=String(game.url||'');
-   if(!/^[a-z0-9-]+\.html$/i.test(url)&&url!=='https://saat-kasifleri-murat.muratbolatli19.chatgpt.site/')continue;
+   if(!/^[a-z0-9-]+\.html(?:\?v=[a-z0-9-]+)?$/i.test(url)&&url!=='https://saat-kasifleri-murat.muratbolatli19.chatgpt.site/')continue;
    link.href=url==='kelime-galaksisi-15.html'?url+'?v=5':url;link.textContent='▶ Oyna';link.target='_blank';link.rel='noopener noreferrer';
    item.append(label,link);content.append(item)
   }
