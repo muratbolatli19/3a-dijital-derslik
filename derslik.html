@@ -507,15 +507,8 @@ async function manageReadyGames(){
  const {data,error}=await db.from('class_games').select('id,title,published');
  const root=$('readyGames');if(error){root.textContent=error.message;return}
  root.replaceChildren();
- const version=document.createElement('p');version.className='muted';version.textContent='✅ Oyunların derslere göre dağılımı · Güncel sürüm 30.10.2026 / 2';root.append(version);
- const games={
-  'yuvarlama-koprusu':{subject:'Klasik Oyunlar',url:'yuvarlama-koprusu.html'},
-  'kelime-galaksisi':{subject:'Klasik Oyunlar',url:'kelime-galaksisi.html'},
-  'pizza-ustasi':{subject:'Matematik',url:'pizza-ustasi.html'},
-  'buyuk-harf-balonu':{subject:'Türkçe',url:'buyuk-harf-balonu.html'},
-  'tehlike-radari':{subject:'Fen Bilimleri',url:'tehlike-radari.html'},
-  'saglik-kalkani':{subject:'Hayat Bilgisi',url:'saglik-kalkani.html'}
- };
+ const version=document.createElement('p');version.className='muted';version.textContent='✅ Oyunların derslere göre dağılımı · Merkezi yayın yönetimi · 02.12.2026';root.append(version);
+ const games={"buyuk-harf-balonu":{"subject":"Türkçe","url":"buyuk-harf-balonu.html","title":"🎈 Büyük Harf Avı – Balon Patlatma"},"pizza-ustasi":{"subject":"Matematik","url":"pizza-ustasi.html","title":"🍕 Pizza Ustası – Bütün, Yarım, Çeyrek"},"tehlike-radari":{"subject":"Fen Bilimleri","url":"tehlike-radari.html","title":"🐰 Tehlike Radarı – Tavşanı Koru"},"saglik-kalkani":{"subject":"Hayat Bilgisi","url":"saglik-kalkani.html","title":"🛡️ Sağlık Kalkanı – Mikrop Avcıları"},"yuvarlama-koprusu":{"subject":"Klasik Oyunlar","url":"yuvarlama-koprusu.html","title":"🌉 Yuvarlama Köprüsü"},"klasik-es-zit-anlam-v1":{"subject":"Klasik Oyunlar","url":"bilgi-macerasi.html?oyun=turkce","title":"📚 Eş ve Zıt Anlam Dedektifi"},"kelime-galaksisi":{"subject":"Klasik Oyunlar","url":"kelime-galaksisi.html","title":"🚀 Eş Anlamlı Kelime Galaksisi"},"tr-noktalama-dedektifleri-v1":{"subject":"Türkçe","url":"noktalama-okculuk.html","title":"🏹 Noktalama Dedektifleri – Hedefi Vur!"},"mat-renkli-saat-kasifleri-v1":{"subject":"Matematik","url":"renkli-saat-kasifleri.html","title":"⏰ Renkli Saat Kâşifleri"},"fen-maden-kasifleri-v1":{"subject":"Fen Bilimleri","url":"maden-kasifleri.html","title":"⛏️ Maden Kâşifleri – Yer Altı Macerası"},"hb-trafik-kahramanlari-v1":{"subject":"Hayat Bilgisi","url":"minik-surucu-3d.html","title":"🚗 Minik Sürücü 3D – Şehir Macerası"},"hb-trafik-rallisi-v1":{"subject":"Hayat Bilgisi","url":"trafik-levhalari-rallisi.html","title":"🏁 Trafik Levhaları Rallisi"},"tr-kelime-galaksisi-15-v1":{"subject":"Türkçe","url":"kelime-galaksisi-15.html","title":"🚀 Kelime Galaksisi – Eş ve Zıt Anlamlılar"},"fosil-avcilari":{"subject":"Fen Bilimleri","url":"fosil-avcilari.html","title":"🦴 Fosil Avcıları – Geçmişin İzinde"},"mat-roma-yeniceri-v1":{"subject":"Matematik","url":"roma-arenasinda-yeniceri.html","title":"🏛️ Roma Arenasında Yeniçeri – Romen Rakamları"}};
  const grouped=new Map();
  for(const subject of ['Türkçe','Matematik','Fen Bilimleri','Hayat Bilgisi','Klasik Oyunlar'])grouped.set(subject,[]);
  for(const game of data||[]){
@@ -526,7 +519,7 @@ async function manageReadyGames(){
   const div=document.createElement('div');div.className='panel';
   const title=document.createElement('strong');title.textContent=game.title+' · '+(game.published?'Yayında':'Taslak');div.append(title);
   const subjectLabel=document.createElement('small');subjectLabel.textContent=' · '+config.subject;div.append(subjectLabel);
-  if(config.url){const test=document.createElement('a');test.href=config.url+'?preview=1';test.target='_blank';test.rel='noopener noreferrer';test.textContent=' 👁 Önizle ';div.append(test)}
+  if(config.url){const test=document.createElement('a');test.href=config.url+(config.url.includes('?')?'&':'?')+'preview=1';test.target='_blank';test.rel='noopener noreferrer';test.textContent=' 👁 Önizle ';div.append(test)}
   const b=document.createElement('button');b.type='button';b.textContent=game.published?'Yayından kaldır':'Öğrencilere yayınla';
   b.onclick=async()=>{if(!window.confirm('Oyun yayın durumu değiştirilsin mi?'))return;const {error}=await db.from('class_games').update({published:!game.published}).eq('id',game.id);if(error)msg(error.message);else manageReadyGames()};div.append(b);
   grouped.get(config.subject).push(div);
@@ -827,6 +820,7 @@ async function renderStudentProfile(){
  if(sources.some(x=>x.error)){const w=document.createElement('p');w.textContent='Bazı puan kayıtları alınamadı; gösterilen toplam eksik olabilir.';box.append(w)}
 }
 async function studentView(){
+ await renderStudentGameCategories();
  const result=await Promise.all([
   renderStudentProfile(),
   db.from('lessons').select('id,title,subject,explanation,week_start,video_url').eq('published',true).is('deleted_at',null).order('week_start',{ascending:false}),
@@ -1093,9 +1087,8 @@ async function renderStudentGameCategories(){
  root.replaceChildren();
  const groups=['Türkçe','Matematik','Fen Bilimleri','Hayat Bilgisi','Klasik Oyunlar'];
  let games=[];
- try{const response=await fetch('icerik-katalogu.json?v=roma-20261202-7',{cache:'no-store'});if(!response.ok)throw Error('Katalog yüklenemedi');const catalog=await response.json();games=(catalog.items||[]).filter(g=>g.kind==='game'&&g.published===true&&g.visibility==='shared')}
+ try{const response=await fetch('icerik-katalogu.json?v=roma-20261202-7',{cache:'no-store'});if(!response.ok)throw Error('Katalog yüklenemedi');const catalog=await response.json();const state=await db.from('class_games').select('id,published');if(state.error)throw state.error;const published=new Set((state.data||[]).filter(g=>g.published).map(g=>g.id));const aliases={"tr-buyuk-harf-avı-v1":"buyuk-harf-balonu","mat-pizza-ustasi-v1":"pizza-ustasi","fen-tehlike-radari-v1":"tehlike-radari","hb-saglik-kalkani-v1":"saglik-kalkani","klasik-yuvarlama-koprusu-v1":"yuvarlama-koprusu","klasik-kelime-galaksisi-v1":"kelime-galaksisi","fb-fosil-avcilari-v1":"fosil-avcilari"};games=(catalog.items||[]).filter(g=>g.kind==='game'&&g.visibility==='shared'&&published.has(aliases[g.id]||g.id))}
  catch(e){root.textContent='Oyun listesi yüklenemedi. Sayfayı yenileyin.';return}
- if(!games.some(g=>g.id==='mat-roma-yeniceri-v1'))games.push({id:'mat-roma-yeniceri-v1',subject:'Matematik',title:'🏛️ Roma Arenasında Yeniçeri – Romen Rakamları',url:'roma-arenasinda-yeniceri.html',kind:'game',published:true,visibility:'shared'});
  for(const subject of groups){
   const details=document.createElement('details');
   const summary=document.createElement('summary');summary.textContent=({'Türkçe':'📚 ','Matematik':'🧮 ','Fen Bilimleri':'🔬 ','Hayat Bilgisi':'🌱 ','Klasik Oyunlar':'🎲 '}[subject])+subject;
@@ -1107,15 +1100,13 @@ async function renderStudentGameCategories(){
    const item=document.createElement('div');item.className='game-entry';
    const label=document.createElement('span');label.textContent=game.title;
    const link=document.createElement('a');const url=String(game.url||'');
-   if(!/^[a-z0-9-]+\.html(?:\?v=[a-z0-9-]+)?$/i.test(url)&&url!=='https://saat-kasifleri-murat.muratbolatli19.chatgpt.site/')continue;
+   if(!/^[a-z0-9-]+\.html(?:\?v=[a-z0-9-]+)?$/i.test(url)&&url!=='bilgi-macerasi.html?oyun=turkce'&&url!=='https://saat-kasifleri-murat.muratbolatli19.chatgpt.site/')continue;
    link.href=url==='kelime-galaksisi-15.html'?url+'?v=5':url;link.textContent='▶ Oyna';link.target='_blank';link.rel='noopener noreferrer';
    item.append(label,link);content.append(item)
   }
-  if(subject==='Matematik'&&!content.querySelector('a[href*="roma-arenasinda-yeniceri"]')){const item=document.createElement('div');item.className='game-entry';const label=document.createElement('span');label.textContent='🏛️ Roma Arenasında Yeniçeri – Romen Rakamları';const link=document.createElement('a');link.href='roma-arenasinda-yeniceri.html?v=10';link.textContent='▶ Oyna';item.append(label,link);content.append(item)}
   details.append(content);root.append(details);
  }
 }
-renderStudentGameCategories();
 async function refreshReadingTeacherResults(){
  const root=$('readingTeacherResults');if(!root)return;const mirror=$('readingReportResults');
  const [res,profiles]=await Promise.all([db.from('reading_comprehension_results').select('student_id,story_id,score,completed_at').order('completed_at',{ascending:false}),db.from('profiles').select('id,display_name').eq('role','student')]);
