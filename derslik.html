@@ -1105,6 +1105,7 @@ async function renderStudentGameCategories(){
    link.href=url==='kelime-galaksisi-15.html'?url+'?v=5':url;link.textContent='▶ Oyna';link.target='_blank';link.rel='noopener noreferrer';
    item.append(label,link);content.append(item)
   }
+  if(subject==='Matematik'&&!content.querySelector('a[href*="roma-arenasinda-yeniceri"]')){const item=document.createElement('div');item.className='game-entry';const label=document.createElement('span');label.textContent='🏛️ Roma Arenasında Yeniçeri – Romen Rakamları';const link=document.createElement('a');link.href='roma-arenasinda-yeniceri.html?v=10';link.textContent='▶ Oyna';item.append(label,link);content.append(item)}
   details.append(content);root.append(details);
  }
 }
