@@ -1087,8 +1087,9 @@ async function renderStudentGameCategories(){
  root.replaceChildren();
  const groups=['Türkçe','Matematik','Fen Bilimleri','Hayat Bilgisi','Klasik Oyunlar'];
  let games=[];
- try{const response=await fetch('icerik-katalogu.json?v=student-mini-2',{cache:'no-store'});if(!response.ok)throw Error('Katalog yüklenemedi');const catalog=await response.json();games=(catalog.items||[]).filter(g=>g.kind==='game'&&g.published===true&&g.visibility==='shared')}
+ try{const response=await fetch('icerik-katalogu.json?v=roma-20261202-7',{cache:'no-store'});if(!response.ok)throw Error('Katalog yüklenemedi');const catalog=await response.json();games=(catalog.items||[]).filter(g=>g.kind==='game'&&g.published===true&&g.visibility==='shared')}
  catch(e){root.textContent='Oyun listesi yüklenemedi. Sayfayı yenileyin.';return}
+ if(!games.some(g=>g.id==='mat-roma-yeniceri-v1'))games.push({id:'mat-roma-yeniceri-v1',subject:'Matematik',title:'🏛️ Roma Arenasında Yeniçeri – Romen Rakamları',url:'roma-arenasinda-yeniceri.html?v=6',kind:'game',published:true,visibility:'shared'});
  for(const subject of groups){
   const details=document.createElement('details');
   const summary=document.createElement('summary');summary.textContent=({'Türkçe':'📚 ','Matematik':'🧮 ','Fen Bilimleri':'🔬 ','Hayat Bilgisi':'🌱 ','Klasik Oyunlar':'🎲 '}[subject])+subject;
