@@ -326,6 +326,18 @@
       "version": 6,
       "visibility": "shared",
       "published": true
+    },
+    {
+      "id": "hb-trafik-helikopter-v1",
+      "kind": "game",
+      "subject": "Hayat Bilgisi",
+      "title": "🚁 Trafik Levhaları Helikopter Operasyonu",
+      "description": "10 görev · 120 saniye · Doğru levhaya iniş yap.",
+      "learning_outcome": "Trafik levhaları ve güvenli ulaşım",
+      "url": "helikopter-operasyonu.html",
+      "version": 1,
+      "visibility": "shared",
+      "published": true
     }
   ]
 }
