@@ -322,7 +322,7 @@ function setupDashboardNavigation(role){
   for(const j of g.indices)if(children[j])page.append(children[j]);
   content.append(page);pages.push(page);
   const btn=document.createElement('button');btn.type='button';btn.textContent=g.title;
-  btn.onclick=()=>{pages.forEach((p,k)=>p.classList.toggle('active',k===i));Array.from(menu.querySelectorAll('button')).forEach((b,k)=>{b.classList.toggle('active',k===i);b.setAttribute('aria-current',k===i?'page':'false')});layout.classList.remove('menu-open');toggle.setAttribute('aria-expanded','false');if(role==='teacher'&&(/Okuma Anlama|Gelişim Raporları/.test(g.title)))refreshReadingTeacherResults().catch(e=>{for(const id of ['readingTeacherResults','readingReportResults'])if($(id))$(id).textContent=e.message});};menu.append(btn);
+  btn.onclick=()=>{pages.forEach((p,k)=>p.classList.toggle('active',k===i));Array.from(menu.querySelectorAll('button')).forEach((b,k)=>{b.classList.toggle('active',k===i);b.setAttribute('aria-current',k===i?'page':'false')});layout.classList.remove('menu-open');toggle.setAttribute('aria-expanded','false');if(role==='student'&&root.dataset.navigationReady&&(i===0||i===5))refreshStudentAwards(i===5);if(role==='teacher'&&(/Okuma Anlama|Gelişim Raporları/.test(g.title)))refreshReadingTeacherResults().catch(e=>{for(const id of ['readingTeacherResults','readingReportResults'])if($(id))$(id).textContent=e.message});};menu.append(btn);
   if(i===0)btn.click();
  }
  root.append(toggle,layout);layout.append(menu,content);root.dataset.navigationReady='true';
@@ -766,19 +766,38 @@ if(!(students||[]).length)$('studentList').textContent='Henüz öğrenci hesabı
 if(studentError||progressError)msg('İlerleme verileri alınırken sorun oluştu: '+(studentError?.message||progressError?.message));
 }
 document.querySelectorAll('[data-stab]').forEach(button=>button.onclick=()=>{document.querySelectorAll('[data-stab]').forEach(b=>b.classList.toggle('active',b===button));$('testSubjectArea').classList.remove('hidden');$('selectedTestType').textContent=button.dataset.stab==='pdf'?'📥 PDF Testler · Dersini seç':'🧠 Online Testler · Dersini seç';$('studentTestFrame').src='oyun-test-merkezi.html?section=tests&embed=1&tab='+encodeURIComponent(button.dataset.stab)});
-async function renderStudentProfile(){
- const box=$('studentProfileSummary');box.replaceChildren();
+let studentAwardsRequest=null;
+function refreshStudentAwards(refreshBoard=false){
+ if(!me||profile?.role!=='student'||$('student').classList.contains('hidden'))return Promise.resolve();
+ if(refreshBoard){const frame=$('student').querySelector('.league-embed');if(frame)frame.src=frame.src;}
+ const studentId=me.id;
+ if(studentAwardsRequest?.studentId===studentId)return studentAwardsRequest.promise;
+ const request={studentId,promise:null};
+ studentAwardsRequest=request;
+ request.promise=renderStudentProfile(studentId).catch(()=>{if(me?.id===studentId)$('studentProfileSummary').textContent='Puanlar yüklenemedi. Bölümü tekrar açarak deneyin.';}).finally(()=>{if(studentAwardsRequest===request)studentAwardsRequest=null;});
+ return request.promise;
+}
+function refreshReturnedStudentPage(){
+ const frame=$('student').querySelector('.league-embed');
+ if(!document.hidden)refreshStudentAwards(Boolean(frame?.closest('.dashboard-page')?.classList.contains('active')));
+}
+document.addEventListener('visibilitychange',refreshReturnedStudentPage);
+window.addEventListener('pageshow',event=>{if(event.persisted)refreshReturnedStudentPage();});
+async function renderStudentProfile(studentId){
+ const box=$('studentProfileSummary');
  const sources=await Promise.all([
   db.rpc('anonymous_test_leaderboard'),
-  db.from('test_scores').select('score').eq('student_id',me.id),
-  db.from('class_game_scores').select('score').eq('student_id',me.id),
-  db.from('learning_awards').select('points,kind').eq('student_id',me.id),
-  db.from('progress').select('activity_id,status').eq('student_id',me.id).eq('status','completed'),
-  db.from('learning_awards').select('lesson_id,kind,part_key,points').eq('student_id',me.id),
- db.from('reading_comprehension_results').select('score').eq('student_id',me.id)
+  db.from('test_scores').select('score').eq('student_id',studentId),
+  db.from('class_game_scores').select('score').eq('student_id',studentId),
+  db.from('learning_awards').select('points,kind').eq('student_id',studentId),
+  db.from('progress').select('activity_id,status').eq('student_id',studentId).eq('status','completed'),
+  db.from('learning_awards').select('lesson_id,kind,part_key,points').eq('student_id',studentId),
+ db.from('reading_comprehension_results').select('score').eq('student_id',studentId)
  ]);
+ if(me?.id!==studentId||profile?.role!=='student'||$('student').classList.contains('hidden'))return;
  const [r,t,g,a,p,,reading]=sources;
  if(sources.some(x=>x.error)){box.textContent='Puanlar yüklenemedi. Lütfen tekrar deneyin.';return}
+ box.replaceChildren();
  const myRank=(r.data||[]).find(x=>x.is_me);
  const test=(t.data||[]).reduce((n,x)=>n+x.score,0),games=(g.data||[]).reduce((n,x)=>n+x.score,0);
  const video=(a.data||[]).filter(x=>x.kind==='video').reduce((n,x)=>n+x.points,0);
@@ -822,7 +841,7 @@ async function renderStudentProfile(){
 async function studentView(){
  await renderStudentGameCategories();
  const result=await Promise.all([
-  renderStudentProfile(),
+  refreshStudentAwards(),
   db.from('lessons').select('id,title,subject,explanation,week_start,video_url').eq('published',true).is('deleted_at',null).order('week_start',{ascending:false}),
   db.from('activities').select('id,lesson_id').is('deleted_at',null),
   db.from('lesson_video_parts').select('lesson_id'),
