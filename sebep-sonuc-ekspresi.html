@@ -33,8 +33,8 @@
 <div id="score" class="label hud" style="left:11.35%;top:15.87%;width:9.75%;height:4.35%" hidden></div><div id="count" class="label hud" style="left:79.5%;top:15.87%;width:13.6%;height:4.35%" hidden></div>
 <div class="dot-version" aria-label="15 soru">15 soruluk Ekspres</div><div id="labels"></div><div id="cars"></div><div id="choices"></div>
 <button id="read" class="hot" style="left:89.25%;top:2.2%;width:5.5%;height:9.8%" aria-label="Soruyu ve seçenekleri sesli oku"></button><button id="sound" class="hot" style="left:95.1%;top:3.3%;width:4.25%;height:8.6%" aria-label="Sesi aç veya kapat" aria-pressed="false"></button><button id="setup" class="hot" style="left:1.35%;top:90.2%;width:4.5%;height:8.4%" aria-label="Oyun bilgisi ve öğrenci adı"></button>
-<div id="questionReader" class="sr"></div><div id="status" class="status" role="status" aria-live="polite" hidden></div><button id="activeName" class="nameplate" aria-label="Sesleneceğim öğrenci adını değiştir">Oyuncu: Ahmet ▾</button>
-<div id="info" class="shade" hidden><div class="card"><h2>3/A Ekspresi</h2><p>İlk 8 turda nedeni, sonraki 7 turda sonucu seç. Doğru seçimde bir vagon kazanırsın.</p><label>Kime sesleneyim?<br><select id="student"></select></label><br><label class="skipcheck"><input id="rotate" type="checkbox" checked> Ahmet ile Mehmet'i sırayla örnek oyuncu yap</label><br><button id="testSound">Sesi dene</button><button id="close">Oyuna dön</button></div></div>
+<div id="questionReader" class="sr"></div><div id="status" class="status" role="status" aria-live="polite" hidden></div>
+<div id="info" class="shade" hidden role="dialog" aria-modal="true" aria-labelledby="infoTitle"><div class="card"><h2 id="infoTitle">Nasıl oynanır?</h2><p>İlk 8 turda nedeni, sonraki 7 turda sonucu seç. Her doğru seçimde bir vagon kazanırsın.</p><button id="close">Oyuna dön</button></div></div>
 <div id="finish" class="shade" hidden><div class="card"><h2>İstasyona vardın!</h2><p id="total"></p><p id="saveStatus" role="status" hidden></p><button id="retryScore" hidden>Puanı tekrar kaydet</button><button id="restart">Yeniden oyna</button></div></div>
 </div><div class="phone">Daha büyük görmek için telefonu yatay çevirin.</div></main>
 <script src="./assets/sebep-ekspres-15/sesler.js"></script><script>
@@ -47,9 +47,7 @@ const buttons=[], labels=[];
 for(let k=0;k<3;k++){let b=document.createElement('button');b.className='hot';b.id='choice'+k;at(b,...areas[k]);b.addEventListener('click',()=>answer(k));$('choices').append(b);buttons.push(b);let t=document.createElement('div');t.className='label paper ans';at(t,64.5,ys[k],[21.7,23.3,24.6][k],[8.55,9.12,9.65][k]);$('labels').append(t);labels.push(t);}
 const cargo=document.createElement('div');cargo.className='cargo';$('cars').append(cargo);
 for(let i=0;i<Q.length;i++){const w=document.createElement('div');w.className='cargo-wagon';w.id='car'+i;w.innerHTML='<span>'+(i+1)+'</span>';cargo.append(w);}
-const names=["Ahmet","Mehmet"]; let active=0, epoch=0, fx=null, student='', api=null, submitted=[], saving=false; const runner=$('runner'), layer=$('drive');let animations=0;const effectHistory=[];
-function setName(){ $('activeName').textContent='Oyuncu: '+(student||names[active])+' ▾'; $('student').value=String(active); }
-names.forEach((n,k)=>{let o=document.createElement('option');o.value=k;o.textContent=n;$('student').append(o);});setName();
+const recordedNames=["Ahmet","Mehmet"]; let epoch=0, fx=null, student='', api=null, submitted=[], saving=false; const runner=$('runner'), layer=$('drive');let animations=0;const effectHistory=[];
 function audio(k){if(muted||!VOICE[k])return; player??=new Audio();player.pause();player.src=VOICE[k];player.dataset.clip=k;effectHistory.push(k);player.play().catch(()=>{});}
 function chuff(k='chuff'){if(muted||!VOICE[k])return;fx??=new Audio();fx.pause();fx.src=VOICE[k];fx.dataset.clip=k;effectHistory.push(k);fx.play().catch(()=>{});}
 const trainScale=.405;
@@ -93,17 +91,15 @@ function answer(k){
  paths.forEach(p=>p.classList.remove('lit','fail'));paths[k].classList.add('lit',...(good?[]:['fail']));
  buttons[k].classList.add(good?'good':'bad');$('status').hidden=false;moveTrain(k,good);
  if(!good){chuff('brake');$('status').textContent='Tren makasta durdu. Başka bir ray seç.';setTimeout(()=>{if(epoch!==token)return;busy=false;buttons.forEach(b=>b.disabled=false);buttons[k].focus({preventScroll:true});},1410);return;}
- const chosen=active, won=i;submitted.push(k);
- points+=10;$('score').hidden=false;$('score').textContent='Puan:  '+points;$('car'+i).classList.add('on');$('status').textContent='Tebrikler, '+(student||names[chosen])+'! '+q[3];chuff();
- setTimeout(()=>{if(epoch!==token)return;if(student&&!names.includes(student)){let continued=false;const cont=()=>{if(!continued&&epoch===token){continued=true;audio('e'+won);}};const voices=window.speechSynthesis?.getVoices()||[];const voice=voices.find(v=>/^tr(?:-|$)/i.test(v.lang));if(!muted&&voice){const line=new SpeechSynthesisUtterance('Tebrikler, '+student+'!');line.lang='tr-TR';line.voice=voice;line.onend=cont;line.onerror=cont;window.speechSynthesis.speak(line);setTimeout(cont,1500);}else cont();}else{const n=student?names.indexOf(student):chosen; audio('n'+n);if(player&&!muted)player.onended=()=>{player.onended=null;if(epoch===token)audio('e'+won);};}},1130);
- setTimeout(()=>{if(epoch!==token)return;i++;if(i===Q.length){$('finish').hidden=false;$('total').textContent=Q.length+' vagon tamamlandı. Oyun puanı: '+points;$('restart').focus();if(window.sebepLive)saveScore();}else{if($('rotate').checked&&chosen<2){active=(chosen+1)%2;setName();}render();buttons[0].focus({preventScroll:true});}},4230);
+ const won=i;submitted.push(k);
+ points+=10;$('score').hidden=false;$('score').textContent='Puan:  '+points;$('car'+i).classList.add('on');$('status').textContent=(student?'Tebrikler, '+student+'! ':'Tebrikler! ')+q[3];chuff();
+ setTimeout(()=>{if(epoch!==token)return;if(student&&!recordedNames.includes(student)){let continued=false;const cont=()=>{if(!continued&&epoch===token){continued=true;audio('e'+won);}};const voices=window.speechSynthesis?.getVoices()||[];const voice=voices.find(v=>/^tr(?:-|$)/i.test(v.lang));if(!muted&&voice){const line=new SpeechSynthesisUtterance('Tebrikler, '+student+'!');line.lang='tr-TR';line.voice=voice;line.onend=cont;line.onerror=cont;window.speechSynthesis.speak(line);setTimeout(cont,1500);}else cont();}else if(student){audio('n'+recordedNames.indexOf(student));if(player&&!muted)player.onended=()=>{player.onended=null;if(epoch===token)audio('e'+won);};}else audio('e'+won);},1130);
+ setTimeout(()=>{if(epoch!==token)return;i++;if(i===Q.length){$('finish').hidden=false;$('total').textContent=Q.length+' vagon tamamlandı. Oyun puanı: '+points;$('restart').focus();if(window.sebepLive)saveScore();}else{render();buttons[0].focus({preventScroll:true});}},4230);
 }
 $('read').onclick=()=>{if(busy)return;if(muted){muted=false;$('sound').setAttribute('aria-pressed','false');$('sound').classList.remove('soundoff');}if(i<Q.length)audio('q'+i);};
 $('sound').onclick=()=>{muted=!muted;$('sound').setAttribute('aria-pressed',String(muted));$('sound').classList.toggle('soundoff',muted);if(muted){if(player){player.pause();player.onended=null;}if(fx)fx.pause();}};
-$('activeName').onclick=$('setup').onclick=()=>{if(!busy){$('info').hidden=false;$('student').focus();}};
-$('student').onchange=()=>{active=Number($('student').value);$('rotate').checked=false;setName();};
-$('testSound').onclick=()=>{muted=false;$('sound').setAttribute('aria-pressed','false');$('sound').classList.remove('soundoff');audio('n'+active);chuff();};
-$('close').onclick=()=>{$('info').hidden=true;$('activeName').focus();};
+$('setup').onclick=()=>{if(!busy){$('info').hidden=false;$('close').focus();}};
+$('close').onclick=()=>{$('info').hidden=true;$('setup').focus();};
 $('restart').onclick=()=>{epoch++;i=0;points=0;submitted=[];$('saveStatus').hidden=true;$('retryScore').hidden=true;if(player){player.pause();player.onended=null;}if(fx)fx.pause();document.querySelectorAll('.cargo-wagon.on').forEach(n=>n.classList.remove('on'));$('finish').hidden=true;render();buttons[0].focus();};
 async function saveScore(){
  if(saving||i!==Q.length||submitted.length!==Q.length)return;
@@ -118,7 +114,7 @@ async function saveScore(){
  finally{saving=false;}
 }
 $('retryScore').onclick=saveScore;
-document.addEventListener('keydown',e=>{if(e.repeat||busy||!$('info').hidden||!$('finish').hidden||/INPUT|SELECT|TEXTAREA/.test(e.target?.tagName||''))return;const k=['a','b','c'].indexOf(e.key.toLowerCase());if(k>=0)buttons[k].click();});
-window.setGameClient=async db=>{api=db;try{const {data:{user}}=await db.auth.getUser();if(!user)return;const {data:p}=await db.from('profiles').select('display_name,role,active').eq('id',user.id).maybeSingle();if(p?.active&&p.role==='student'&&p.display_name){student=p.display_name.trim().split(/\s+/)[0];$('rotate').checked=false;$('rotate').disabled=true;$('student').disabled=true;setName();if(i===Q.length)saveScore();}}catch{}};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('info').hidden){$('close').click();return;}if(e.repeat||busy||!$('info').hidden||!$('finish').hidden||/INPUT|SELECT|TEXTAREA/.test(e.target?.tagName||''))return;const k=['a','b','c'].indexOf(e.key.toLowerCase());if(k>=0)buttons[k].click();});
+window.setGameClient=async db=>{api=db;try{const {data:{user}}=await db.auth.getUser();if(!user)return;const {data:p}=await db.from('profiles').select('display_name,role,active').eq('id',user.id).maybeSingle();if(p?.active&&p.role==='student'&&p.display_name){student=p.display_name.trim().split(/\s+/)[0];if(i===Q.length)saveScore();}}catch{}};
 render();
 </script><script type="module">window.sebepLive=true;try{const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/+esm');window.setGameClient(createClient('https://zhmkyfouskthqgrhvhqp.supabase.co','sb_publishable_YcqB4BO9knYzHk4KKLye3A_ilBb6I9u'));}catch{}</script></body></html>
