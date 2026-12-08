@@ -350,6 +350,18 @@
       "version": 15,
       "visibility": "shared",
       "published": true
+    },
+    {
+      "id": "mat-kronometre-sampiyonu-v1",
+      "kind": "game",
+      "subject": "Matematik",
+      "title": "🏆 Kronometre Şampiyonu",
+      "description": "15 görev · 3 bölüm · Tam doğruya 10 puan · Yıldız Ligi’nde ilk sonuç kaydedilir",
+      "learning_outcome": "Olayların oluş sürelerini tahmin eder ve ölçülen sürelerle karşılaştırır.",
+      "url": "kronometre-sampiyonu.html?v=20261208-lig1",
+      "version": 4,
+      "visibility": "shared",
+      "published": true
     }
   ]
 }
