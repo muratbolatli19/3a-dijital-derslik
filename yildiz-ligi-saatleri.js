@@ -1,5 +1,10 @@
 (() => {
   'use strict';
+  // The Derslik shell already announces the same message for its same-origin test/league iframe.
+  try {
+    if (window.parent !== window && /\/derslik\.html$/.test(window.parent.location.pathname) &&
+        window.parent.document.querySelector('script[src*="yildiz-ligi-saatleri.js"]')) return;
+  } catch { /* Keep the banner for independently embedded or cross-origin pages. */ }
   const endpoint = 'https://zhmkyfouskthqgrhvhqp.supabase.co/rest/v1/rpc/league_window_status_v1';
   const key = 'sb_publishable_YcqB4BO9knYzHk4KKLye3A_ilBb6I9u';
   const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
