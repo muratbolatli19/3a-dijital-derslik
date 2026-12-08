@@ -1141,9 +1141,20 @@ async function refreshReadingTeacherResults(){
  const table=document.createElement('table');table.style.cssText='width:100%;border-collapse:collapse';table.innerHTML='<thead><tr><th rowspan="2">Öğrenci</th><th colspan="2">Kayıp Anahtarın Sırrı</th><th colspan="2">Küçük Serçenin Büyük Yolculuğu</th><th colspan="2">Toprağın Altındaki Milyon Yıllık Sır</th><th rowspan="2">Hız farkı</th></tr><tr><th>Hız (kelime/dk)</th><th>Puan</th><th>Hız (kelime/dk)</th><th>Puan</th><th>Hız (kelime/dk)</th><th>Puan</th></tr></thead>';
  const body=document.createElement('tbody');
  for(const p of (profiles.data||[]).sort((a,b)=>a.display_name.localeCompare(b.display_name,'tr'))){
- const values=[p.display_name],measured=[];for(const story of stories){const results=(res.data||[]).filter(x=>x.student_id===p.id&&x.story_id===story);const m=(speeds.data||[]).find(x=>x.student_id===p.id&&x.story_id===story);if(m)measured.push(m.speed);values.push(m?String(m.speed):'Ölçüm yok',(()=>{const bonus=(res.data||[]).find(x=>x.student_id===p.id&&x.story_id===story+'-kampanya-202612');return (results.length?Math.max(...results.map(x=>Number(x.score)))+'/30':'Eski kayıt yok')+' · Kampanya: '+(bonus?bonus.score+'/30':'Bekliyor')})())}const diff=measured.length>=2?measured[measured.length-1]-measured[0]:null;values.push(diff===null?'—':(diff>0?'+':'')+diff);
+ const values=[p.display_name],measured=[];
+ for(const story of stories){
+  const legacy=(res.data||[]).filter(x=>x.student_id===p.id&&x.story_id===story);
+  const bonus=(res.data||[]).find(x=>x.student_id===p.id&&x.story_id===story+'-kampanya-202612');
+  const m=(speeds.data||[]).find(x=>x.student_id===p.id&&x.story_id===story);
+  if(m)measured.push(Number(m.speed));
+  const speedLabel=m?String(m.speed):bonus?'Kayıt kontrolü gerekli':legacy.length?'Eski sonuçta ölçüm yok':'Henüz ölçülmedi';
+  const legacyLabel=legacy.length?Math.max(...legacy.map(x=>Number(x.score)))+'/30':'Eski sonuç yok';
+  values.push(speedLabel,legacyLabel+' · Kampanya: '+(bonus?bonus.score+'/30':'Bekliyor'));
+ }
+ const diff=measured.length>=2?measured[measured.length-1]-measured[0]:null;
+ values.push(diff===null?'—':(diff>0?'+':'')+diff);
  const tr=document.createElement('tr');for(const value of values){const td=document.createElement('td');td.textContent=value;td.style.cssText='padding:8px;border-bottom:1px solid #ddd';tr.append(td)}body.append(tr)}
- table.append(body);const scroll=document.createElement('div');scroll.style.overflowX='auto';scroll.append(table);root.append(scroll);const note=document.createElement('p');note.textContent='Hız: her metnin son kaydedilen ölçümü. Hız farkı: ilk ve son ölçülen hikâye arasındaki fark. Eski kayıtlarda hız bulunmayabilir.';root.append(note);if(mirror)mirror.replaceChildren(scroll.cloneNode(true),note.cloneNode(true));
+ table.append(body);const scroll=document.createElement('div');scroll.style.overflowX='auto';scroll.append(table);root.append(scroll);const note=document.createElement('p');note.textContent='Hız: her metin için son kaydedilen kelime/dakika ölçümü. Kampanya puanı aynı metnin ölçümüyle gösterilir. Eski sonuçlarda ölçüm olmayabilir; bu, yeni bir kayıt hatası değildir. Hız farkı: tabloda ölçümü bulunan ilk ve son hikâyenin farkı.';root.append(note);if(mirror)mirror.replaceChildren(scroll.cloneNode(true),note.cloneNode(true));
 
 }
 $('refreshReadingTeacher').onclick=refreshReadingTeacherResults;$('refreshReadingReport').onclick=refreshReadingTeacherResults;
