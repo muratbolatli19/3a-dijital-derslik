@@ -11,7 +11,7 @@
 #runner.vehicle-in{animation:vehicle-in .34s ease-out both} @keyframes vehicle-in{from{opacity:.3}to{opacity:1}} 
 .cargo{position:absolute;z-index:5;left:24.5%;bottom:1.8%;width:58.4%;height:11.4%;display:grid;grid-template-columns:repeat(15,1fr);gap:.23cqw;align-items:end;padding:.48cqw .45cqw 1.25cqw;background:linear-gradient(#255273ee,#092944fa 56%,#102f46 70%,#476276 71%,#a3bbcb 73%,#153c59 74%);border:.14cqw solid #e1a658;border-radius:1cqw;box-shadow:0 .16cqw .5cqw #15233d99}.cargo-wagon{position:relative;height:58%;display:grid;place-items:center;background:linear-gradient(#9a5426,#683b2a);border:.16cqw solid #ef9f4f;border-top:.25cqw solid #c8dee8;border-radius:.35cqw .35cqw .60cqw .60cqw;color:#fff1d8;font:bold 1.08cqw/1 "Trebuchet MS",sans-serif;text-shadow:0 .1cqw #461903}.cargo-wagon::before,.cargo-wagon::after{content:"";position:absolute;bottom:-.55cqw;width:.48cqw;height:.48cqw;border:.13cqw solid #8cc6e2;background:#10364c;border-radius:50%}.cargo-wagon::before{left:14%}.cargo-wagon::after{right:14%}.cargo-wagon.on{background:#ffbf3b;border-color:#fff3a5;color:#411f00;text-shadow:none;box-shadow:0 0 .7cqw #ffd75c}.dot-version{position:absolute;right:.8%;bottom:.75%;color:#eff8ff;text-shadow:0 .16cqw #1b292b;font:bold 1.0cqw/1 "Trebuchet MS",sans-serif;z-index:5;background:#143c57d9;border-radius:.35cqw;padding:.25cqw .45cqw}
 @media(prefers-reduced-motion:reduce){#runner.vehicle-in{animation:none}}
-</style></head><body><main><div class="scene" role="region" aria-label="Sebep–Sonuç Ekspresi, sabit boyutlu lokomotif">
+</style><script defer src="yildiz-ligi-saatleri.js?v=1"></script></head><body><main><div class="scene" role="region" aria-label="Sebep–Sonuç Ekspresi, sabit boyutlu lokomotif">
 <img class="art" src="./assets/sebep-ekspres-15/scene.webp" alt="3/A Ekspresi: renkli lokomotif, şelale, üçe ayrılan ray ve ahşap seçenek tabelaları">
 <h1 class="sr">Sebep–Sonuç Ekspresi: Cümlelerin Yolculuğu</h1>
 <svg class="track" viewBox="0 0 1672 941" aria-hidden="true"><path d="M585 652 Q680 649 754 577 T956 444"/><path d="M585 651 Q698 652 785 601 T958 549"/><path d="M585 653 Q721 647 819 682 T958 726"/></svg><div class="steam" aria-hidden="true">☁</div>
@@ -109,7 +109,7 @@ async function saveScore(){
  if(!api){status.textContent='Bağlantı hazır değil. Puanı tekrar kaydetmeyi deneyin.';retry.hidden=false;return;}
  saving=true;status.textContent='Yıldız Ligi puanı kaydediliyor…';
  try {const {data,error}=await api.functions.invoke('finish-sebep-sonuc',{body:{action:'complete',version:2,answers:payload}});if(stamp!==epoch)return;if(error||!data?.ok)throw Error('Puan kaydedilemedi');
- status.textContent=data.already?'Yıldız Ligi puanı daha önce kazanıldı. Yeniden eklenmedi.':'100 puan Yıldız Ligi’ne kaydedildi.';}
+ status.textContent=data.league_paused?'Bu saatlerde Yıldız Ligi puanı verilmez (22.30–07.00).':data.already?'Yıldız Ligi puanı daha önce kazanıldı. Yeniden eklenmedi.':'100 puan Yıldız Ligi’ne kaydedildi.';}
  catch{if(stamp===epoch){status.textContent='Puan kaydedilemedi. Sonuç açıkken tekrar deneyin.';retry.hidden=false;}}
  finally{saving=false;}
 }

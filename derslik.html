@@ -117,7 +117,7 @@ body:has(#main:not(.hidden)) .wrap{max-width:1160px!important;margin:5px auto!im
 #student .today-task-card strong{font-size:16px!important;font-weight:850!important}
 #student .personal-badge strong{font-size:14px!important;font-weight:850!important}
 @media(max-width:650px){#student .test-choice strong{font-size:15px!important}}
-</style><style>.reading-start-link{display:inline-block;background:#4f51c5;color:white;text-decoration:none;font-weight:800;border-radius:11px;padding:12px 17px;margin-top:8px}.reading-start-link:hover{background:#373a9d}</style></head><body><header class="brand-header"><div class="brand-copy"><h1>Dijital Derslik</h1><p>Öğren · Keşfet · Başar</p></div><img src="dijital-derslik-yeni-amblem.png" onerror="this.onerror=null;this.src='dijital-derslik-logo-seffaf.png'" alt="Süleymaniye Okulları Dijital Derslik" class="brand-logo"></header>
+</style><style>.reading-start-link{display:inline-block;background:#4f51c5;color:white;text-decoration:none;font-weight:800;border-radius:11px;padding:12px 17px;margin-top:8px}.reading-start-link:hover{background:#373a9d}</style><script defer src="yildiz-ligi-saatleri.js?v=1"></script></head><body><header class="brand-header"><div class="brand-copy"><h1>Dijital Derslik</h1><p>Öğren · Keşfet · Başar</p></div><img src="dijital-derslik-yeni-amblem.png" onerror="this.onerror=null;this.src='dijital-derslik-logo-seffaf.png'" alt="Süleymaniye Okulları Dijital Derslik" class="brand-logo"></header>
 <main class="wrap">
 <div class="panel login-panel" id="auth"><div class="login-banner"><div class="login-planet">🚀</div><div><span class="login-kicker">DİJİTAL DERSLİK</span><h2>Uzay Üssüne Hoş Geldin!</h2><p>Öğren, keşfet, başar! Öğretmen veya öğrenci girişini seçerek yolculuğa başla.</p></div><span class="login-stars" aria-hidden="true">✨ 🌟 🪐</span></div><p class="login-help">🔐 Öğrenci ve öğretmen giriş bilgileri kişiye özeldir.</p>
 <div class="row"><button type="button" id="chooseTeacher" class="alt">👨‍🏫 Öğretmen girişi</button><button type="button" id="chooseStudent" class="alt">🚀 Öğrenci girişi</button></div><p id="loginHint" class="muted">Öğretmen e-postanızı veya öğrenci kodunuzu girin.</p><p class="muted" style="font-size:12px;color:#527099" id="loginVersion">Giriş sistemi: 27.11.2026 · Sürüm 3</p><div id="studentPicker" class="hidden" style="margin:12px 0"><label for="studentSelect">Öğrencinin adı ve soyadı</label><select id="studentSelect" style="width:100%;padding:12px;border-radius:10px;border:1px solid #b0c4e1"><option value="">Öğrenciyi seçin</option></select></div><div class="grid"><div id="identityField"><label id="loginLabel">E-posta veya öğrenci kodu</label><input id="email" type="text" inputmode="text" autocomplete="username" placeholder="E-posta veya öğrenci kodu"></div><div id="passwordField"><label>Şifre</label><input id="password" type="password" autocomplete="current-password" placeholder="Şifre (en az 12 karakter)"></div></div>
@@ -336,7 +336,7 @@ async function showStudentPreview(studentId){
   db.from('learning_awards').select('kind,points').eq('student_id',studentId),
   db.from('test_scores').select('score').eq('student_id',studentId),
   db.from('class_game_scores').select('score').eq('student_id',studentId),
-  db.from('progress').select('activity_id,status').eq('student_id',studentId),
+  db.from('progress').select('activity_id,status,league_awarded_at').eq('student_id',studentId),
   db.from('lessons').select('id,title,subject,week_start,explanation,video_url').eq('published',true).is('deleted_at',null).order('week_start',{ascending:false}),
  db.from('reading_comprehension_results').select('score').eq('student_id',studentId)
  ]);
@@ -345,7 +345,7 @@ async function showStudentPreview(studentId){
  const signed=await db.storage.from('student-avatars-private').createSignedUrl(studentId+'/profile.webp',300);
  if(signed.data?.signedUrl){const img=document.createElement('img');img.src=signed.data.signedUrl;img.alt='Roketli profil fotoğrafı';img.style.cssText='width:84px;height:84px;object-fit:cover;border-radius:50%';avatar.replaceChildren(img)}
  const name=document.createElement('h3');name.textContent='🚀 '+person.display_name;root.append(name);
- const points=(a.data||[]).reduce((n,x)=>n+x.points,0)+(t.data||[]).reduce((n,x)=>n+x.score,0)+(g.data||[]).reduce((n,x)=>n+x.score,0)+(prog.data||[]).filter(x=>x.status==='completed').length*10+(reading.data||[]).reduce((n,x)=>n+Number(x.score),0);
+ const points=(a.data||[]).reduce((n,x)=>n+x.points,0)+(t.data||[]).reduce((n,x)=>n+x.score,0)+(g.data||[]).reduce((n,x)=>n+x.score,0)+(prog.data||[]).filter(x=>x.status==='completed'&&x.league_awarded_at).length*10+(reading.data||[]).reduce((n,x)=>n+Number(x.score),0);
  const summary=document.createElement('p');summary.textContent='⭐ Toplam puan: '+points+' · 🎯 Tamamlanan görev: '+(prog.data||[]).filter(x=>x.status==='completed').length;root.append(summary);
  const shortcuts=document.createElement('div');shortcuts.className='panel';const sh=document.createElement('h3');sh.textContent='🎮 Öğrencinin etkinlik ve test merkezleri';shortcuts.append(sh);
 for(const [label,url] of [['📝 Online testleri ve Yıldız Ligi’ni aç','oyun-test-merkezi.html'],['🌉 Yuvarlama Köprüsü oyununu önizle','yuvarlama-koprusu.html?preview=1']]){
@@ -666,7 +666,7 @@ removeVideo.onclick=()=>{if(!window.confirm('Bu öğrenme çıktısının video 
  document.querySelectorAll('[data-purge-lesson]').forEach(b=>b.onclick=()=>{const l=(removedLessons||[]).find(x=>x.id===b.dataset.purgeLesson);if(l)purgeTrash('lesson',l.id,l.title)});
  document.querySelectorAll('[data-purge-activities]').forEach(b=>b.onclick=()=>{const l=(lessons||[]).find(x=>x.id===b.dataset.purgeActivities);if(l)purgeTrash('activities',l.id,l.title+' etkinlikleri')});
  const {data:students,error:studentError}=await db.from('profiles').select('id,display_name,student_code,active').eq('role','student').order('display_name');
-const {data:records,error:progressError}=await db.from('progress').select('student_id,activity_id,status,score,updated_at');
+const {data:records,error:progressError}=await db.from('progress').select('student_id,activity_id,status,score,updated_at,league_awarded_at');
 const {data:activityDetails}=await db.from('activities').select('id,lesson_id,prompt,deleted_at');
 const {data:lessonDetails}=await db.from('lessons').select('id,title,subject,published');
 const {data:testScores,error:testScoreError}=await db.from('test_scores').select('student_id,score');
@@ -684,7 +684,7 @@ const leagueHost=$('teacherLeague');if(leagueHost){
  if(scoreError){const warning=document.createElement('p');warning.textContent='Puan verileri eksik: '+scoreError.message;section.append(warning)}else{
  const table=document.createElement('table');table.style.cssText='width:100%;border-collapse:collapse;text-align:left';table.innerHTML='<thead><tr><th>Sıra</th><th>Öğrenci</th><th>Oyun</th><th>Test</th><th>Görev</th><th>Ders ödülleri</th><th>Okuma</th><th>Toplam</th></tr></thead>';
  const body=document.createElement('tbody');
- const ranked=(students||[]).filter(s=>s.active===true&&!(s.display_name==='Demo Öğrenci'&&s.student_code==='1001')).map(s=>{const game=(gameScores||[]).filter(x=>x.student_id===s.id).reduce((n,x)=>n+Number(x.score||0),0),test=(testScores||[]).filter(x=>x.student_id===s.id).reduce((n,x)=>n+Number(x.score||0),0),lesson=(lessonAwards||[]).filter(x=>x.student_id===s.id).reduce((n,x)=>n+Number(x.points||0),0),task=new Set((records||[]).filter(x=>x.student_id===s.id&&x.status==='completed').map(x=>x.activity_id)).size*10;const reading=(readingScores||[]).filter(x=>x.student_id===s.id).reduce((n,x)=>n+Number(x.score||0),0);return {name:s.display_name,game,test,lesson,task,reading,total:game+test+lesson+task+reading}}).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name,'tr'));
+ const ranked=(students||[]).filter(s=>s.active===true&&!(s.display_name==='Demo Öğrenci'&&s.student_code==='1001')).map(s=>{const game=(gameScores||[]).filter(x=>x.student_id===s.id).reduce((n,x)=>n+Number(x.score||0),0),test=(testScores||[]).filter(x=>x.student_id===s.id).reduce((n,x)=>n+Number(x.score||0),0),lesson=(lessonAwards||[]).filter(x=>x.student_id===s.id).reduce((n,x)=>n+Number(x.points||0),0),task=new Set((records||[]).filter(x=>x.student_id===s.id&&x.status==='completed'&&x.league_awarded_at).map(x=>x.activity_id)).size*10;const reading=(readingScores||[]).filter(x=>x.student_id===s.id).reduce((n,x)=>n+Number(x.score||0),0);return {name:s.display_name,game,test,lesson,task,reading,total:game+test+lesson+task+reading}}).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name,'tr'));
  ranked.forEach((s,i)=>{const tr=document.createElement('tr');for(const v of [new Set(ranked.slice(0,i+1).map(x=>x.total)).size,s.name,s.game,s.test,s.task,s.lesson,s.reading,s.total]){const td=document.createElement('td');td.style.cssText='padding:8px;border-bottom:1px solid #ddd';td.textContent=v;tr.append(td)}body.append(tr)});table.append(body);
  const scroll=document.createElement('div');scroll.style.overflowX='auto';scroll.append(table);section.append(scroll);
  const note=document.createElement('p');note.textContent='Toplam = oyun + test + tamamlanan benzersiz görev × 10 + ders ödülleri + okuma.';section.append(note);}
@@ -712,7 +712,7 @@ function renderTeacherReports(students,records,activityDetails,lessonDetails,tes
   const valid=[...done].filter(id=>relevant.has(id));
   const bySubject={};for(const l of published){bySubject[l.subject]??={done:0,total:0}}
   for(const [id,a] of relevant){const l=published.find(x=>x.id===a.lesson_id);if(!l)continue;bySubject[l.subject].total++;if(done.has(id))bySubject[l.subject].done++}
-  const taskPoints=done.size*10,total=taskPoints+(scoreMap.get(person.id)||0)+(gameMap.get(person.id)||0)+(awardMap.get(person.id)||0)+(readings||[]).filter(x=>x.student_id===person.id).reduce((n,x)=>n+Number(x.score||0),0);
+  const taskPoints=new Set((records||[]).filter(x=>x.student_id===person.id&&x.status==='completed'&&x.league_awarded_at).map(x=>x.activity_id)).size*10,total=taskPoints+(scoreMap.get(person.id)||0)+(gameMap.get(person.id)||0)+(awardMap.get(person.id)||0)+(readings||[]).filter(x=>x.student_id===person.id).reduce((n,x)=>n+Number(x.score||0),0);
   return {person,done:done.size,assigned:relevant.size,valid:valid.length,subjects:bySubject,points:total}
  });
  const alerts=document.createElement('section');alerts.className='missing-task-alerts';
@@ -796,7 +796,7 @@ async function renderStudentProfile(studentId){
   db.from('test_scores').select('score').eq('student_id',studentId),
   db.from('class_game_scores').select('score').eq('student_id',studentId),
   db.from('learning_awards').select('points,kind').eq('student_id',studentId),
-  db.from('progress').select('activity_id,status').eq('student_id',studentId).eq('status','completed'),
+  db.from('progress').select('activity_id,status,league_awarded_at').eq('student_id',studentId).eq('status','completed'),
   db.from('learning_awards').select('lesson_id,kind,part_key,points').eq('student_id',studentId),
  db.from('reading_comprehension_results').select('score').eq('student_id',studentId)
  ]);
@@ -808,7 +808,7 @@ async function renderStudentProfile(studentId){
  const test=(t.data||[]).reduce((n,x)=>n+x.score,0),games=(g.data||[]).reduce((n,x)=>n+x.score,0);
  const video=(a.data||[]).filter(x=>x.kind==='video').reduce((n,x)=>n+x.points,0);
  const narration=(a.data||[]).filter(x=>x.kind==='narration').reduce((n,x)=>n+x.points,0);
- const tasks=(p.data||[]).length*10;
+ const tasks=(p.data||[]).filter(x=>x.league_awarded_at).length*10;
  const otherAwards=(a.data||[]).filter(x=>!['video','narration'].includes(x.kind)).reduce((n,x)=>n+x.points,0);
  const readingPoints=(reading.data||[]).reduce((n,x)=>n+Number(x.score),0);
  const computedTotal=test+games+video+narration+otherAwards+tasks+readingPoints;
@@ -1112,7 +1112,7 @@ async function renderStudentGameCategories(){
  root.replaceChildren();
  const groups=['Türkçe','Matematik','Fen Bilimleri','Hayat Bilgisi','Klasik Oyunlar'];
  let games=[];
- try{const response=await fetch('icerik-katalogu.json?v=20261207-1',{cache:'no-store'});if(!response.ok)throw Error('Katalog yüklenemedi');const catalog=await response.json();const state=await db.from('class_games').select('id,published');if(state.error)throw state.error;const published=new Set((state.data||[]).filter(g=>g.published).map(g=>g.id));const aliases={"tr-buyuk-harf-avı-v1":"buyuk-harf-balonu","mat-pizza-ustasi-v1":"pizza-ustasi","fen-tehlike-radari-v1":"tehlike-radari","hb-saglik-kalkani-v1":"saglik-kalkani","klasik-yuvarlama-koprusu-v1":"yuvarlama-koprusu","klasik-kelime-galaksisi-v1":"kelime-galaksisi","fb-fosil-avcilari-v1":"fosil-avcilari"};games=(catalog.items||[]).filter(g=>g.kind==='game'&&g.visibility==='shared'&&published.has(aliases[g.id]||g.id))}
+ try{const response=await fetch('icerik-katalogu.json?v=20261208-puansaat1',{cache:'no-store'});if(!response.ok)throw Error('Katalog yüklenemedi');const catalog=await response.json();const state=await db.from('class_games').select('id,published');if(state.error)throw state.error;const published=new Set((state.data||[]).filter(g=>g.published).map(g=>g.id));const aliases={"tr-buyuk-harf-avı-v1":"buyuk-harf-balonu","mat-pizza-ustasi-v1":"pizza-ustasi","fen-tehlike-radari-v1":"tehlike-radari","hb-saglik-kalkani-v1":"saglik-kalkani","klasik-yuvarlama-koprusu-v1":"yuvarlama-koprusu","klasik-kelime-galaksisi-v1":"kelime-galaksisi","fb-fosil-avcilari-v1":"fosil-avcilari"};games=(catalog.items||[]).filter(g=>g.kind==='game'&&g.visibility==='shared'&&published.has(aliases[g.id]||g.id))}
  catch(e){root.textContent='Oyun listesi yüklenemedi. Sayfayı yenileyin.';return}
  for(const subject of groups){
   const details=document.createElement('details');
