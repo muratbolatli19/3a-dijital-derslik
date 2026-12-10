@@ -1,3 +1,4 @@
+import { demoHomeworkTest, homeworkReader } from './odev-coz.js';
 const kinds={online:'Online test',pdf:'İndirilebilir ödev (PDF)',game:'Oyun',reading:'Okuma'};
 const reading=[
  ['Kayıp Anahtarın Sırrı','okuma-anlama.html?v=20261205-okuma-kaydi'],
@@ -43,7 +44,7 @@ export function asIstanbulTime(value){
 }
 export function assignmentStatus(a,completion,now=Date.now()){
  if(a.cancelled)return 'Geri çekildi';
- if(completion)return 'Öğrenci tamamladı olarak işaretledi';
+ if(completion)return 'Teslim edildi';
  if(now<new Date(a.starts_at).getTime())return 'Planlandı';
  if(now>=new Date(a.ends_at).getTime())return 'Süresi doldu';
  return 'Açık';
@@ -152,8 +153,9 @@ function downloadPilotReport(rows,dones){
 }
 export async function renderManagedHomework(root,db,role,active){
  const teacher=role==='teacher';
- const shell=add(root,'article');shell.className='panel hw-shell';
- const top=add(shell,'header');top.className='hw-overview';
+ const shell=add(root,'article');shell.className='panel hw-shell'+(teacher?'':' hw-study');
+ const top=add(shell,teacher?'header':'div');top.className='hw-overview';
+ if(!teacher)add(top,'span','ÇALIŞMA ALANIM').className='hw-eyebrow';
  add(top,'h3',teacher?'Ödev Takibi':'Ödevlerim');
  add(top,'p',teacher?'Demo Öğrenci · Atama ve tamamlanma takibi':'Teslim tarihlerini ve tamamladığın ödevleri buradan takip et.');
  const layout=add(shell,'div');layout.className=teacher?'hw-teacher-layout':'hw-student-layout';
@@ -167,7 +169,19 @@ export async function renderManagedHomework(root,db,role,active){
  }
  const list=add(main,'div');list.className='hw-list';
  const notice=add(main,'p');notice.className='hw-notice';notice.setAttribute('role','status');
- let snapshot=null,refreshing=false,seq=0,lastKey='',openRows=new Set(),openedGroups=new Map();
+ let snapshot=null,refreshing=false,seq=0,lastKey='',openRows=new Set(),openedGroups=new Map(),drafts=new Map();
+ const work=add(layout,'div');work.hidden=true;
+ function openAssignment(a){
+  if(!active()||homeworkGroup(a,mapDone().get(a.id))!=='active'){refresh(false);return}
+  main.hidden=true;work.hidden=false;work.replaceChildren();
+  let draft=drafts.get(a.id);if(!draft){draft={};drafts.set(a.id,draft)}
+  function back(){work.replaceChildren();work.hidden=true;main.hidden=false;list.querySelector('[data-open-assignment="'+a.id+'"]')?.focus()}
+  homeworkReader(work,a,{back,link:href(a),loadTest:ref=>demoHomeworkTest(db,ref),active,date:datesLabel,initial:draft,submit:async answers=>{
+   const r=await db.from('homework_demo_completions').insert({assignment_id:a.id,answers});
+   if(r.error&&r.error.code!=='23505')throw Error(r.error.code==='23514'?'Teslim doğrulanamadı. Soruları yeniden yükleyip tekrar dene.':'Teslim kaydedilemedi. Süreyi ve bağlantını kontrol et.');
+   if(active()){drafts.delete(a.id);openedGroups.set('done',true);back();notice.textContent='Ödevin teslim edildi.';await refresh(false);list.querySelector('[data-hw-group="done"] summary')?.focus()}
+  }});
+ }
  function mapDone(){return new Map((snapshot?.dones||[]).map(r=>[r.assignment_id,r.completed_at]))}
  const sorted=rows=>[...rows].sort((a,b)=>new Date(a.ends_at)-new Date(b.ends_at));
  function filtered(rows){const dones=mapDone();return sorted(rows).filter(a=>!filter?.value||homeworkGroup(a,dones.get(a.id))===filter.value)}
@@ -242,7 +256,7 @@ export async function renderManagedHomework(root,db,role,active){
    add(content,'h4',a.title);
    add(content,'p','Başlangıç: '+datesLabel(a.starts_at)+' · Bitiş: '+datesLabel(a.ends_at));
    const grid=add(content,'dl');grid.className='hw-detail-grid';
-   const fields=[['Öğrenci','Demo Öğrenci'],['Durum',groupLabels[status]],['Sonuç',done?'Öğrenci tamamladığını bildirdi':'Henüz tamamlanma bildirimi yok'],['Teslim',done?datesLabel(done):'—']];
+   const fields=[['Öğrenci','Demo Öğrenci'],['Durum',groupLabels[status]],['Sonuç',done?'Teslim kaydı var':'Henüz teslim yok'],['Teslim',done?datesLabel(done):'—']];
    fields.forEach(([k,v])=>{const f=add(grid,'div');add(f,'dt',k);add(f,'dd',v)});
    if(a.instructions)add(content,'p',a.instructions).className='hw-instructions';
    if(!a.cancelled){
@@ -268,7 +282,7 @@ export async function renderManagedHomework(root,db,role,active){
   for(const group of groups){
    const current=sorted(rows.filter(a=>group.test(homeworkGroup(a,dones.get(a.id)))));
    if(!current.length&&!group.empty)continue;
-   const fold=add(list,'details');fold.className='hw-fold';fold.open=openedGroups.get(group.id)??group.on;
+   const fold=add(list,'details');fold.className='hw-fold';fold.dataset.hwGroup=group.id;fold.open=openedGroups.get(group.id)??group.on;
    fold.ontoggle=()=>{if(fold.isConnected)openedGroups.set(group.id,fold.open)};
    const label=add(fold,'summary');add(label,'span',group.label);add(label,'span',String(current.length)).className='hw-count';
    if(!current.length){add(fold,'p',group.empty).className='hw-empty';continue}
@@ -285,15 +299,8 @@ export async function renderManagedHomework(root,db,role,active){
     if(state==='planned')add(dates,'small','Açılış: '+datesLabel(a.starts_at));
     if(done)add(dates,'small','Teslim: '+datesLabel(done));
     if(state==='active'){
-     const actions=add(box,'div');actions.className='hw-row-actions';const url=href(a);
-     if(url){const link=add(actions,'a',a.kind==='pdf'?'PDF’yi aç':'İçeriği aç');link.href=url;link.target='_blank';link.rel='noopener';link.onclick=e=>{if(!active()||Date.now()>=Date.parse(a.ends_at)){e.preventDefault();refresh(false)}}}
-     const status=add(actions,'p');status.setAttribute('role','status');
-     const finish=btn(actions,'Tamamladım',async()=>{
-      finish.disabled=true;status.textContent='Kaydediliyor…';
-      try{const r=await db.from('homework_demo_completions').insert({assignment_id:a.id});if(r.error&&r.error.code!=='23505')throw Error();if(active()){openedGroups.set('done',true);notice.textContent='Ödev tamamlananlara taşındı.';await refresh(false)}}
-      catch{if(active()){status.textContent='Kayıt alınamadı. Teslim süresini kontrol edin.';finish.disabled=false}}
-     });
-     if(!url){finish.disabled=true;status.textContent='İçerik bağlantısı bulunamadı.'}
+     const actions=add(box,'div');actions.className='hw-row-actions';
+     const open=btn(actions,'Ödevi yap',()=>openAssignment(a));open.className='hw-do';open.dataset.openAssignment=a.id;
     }
    }
   }

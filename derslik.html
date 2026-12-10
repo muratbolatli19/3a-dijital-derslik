@@ -131,6 +131,34 @@ body:has(#main:not(.hidden)) .wrap{max-width:1160px!important;margin:5px auto!im
 .homework-deadline{display:inline-block;border-radius:999px;padding:4px 9px;margin:4px 6px;color:#583702;background:#ffe9b3;font-size:.9rem}
 .homework-deadline[data-urgent=true]{color:#791e15;background:#ffded8}
 
+.hw-shell.hw-study{background:#f9fcfa;color:#163c32;border-color:#cde1d8}
+.hw-study .hw-overview{display:block;position:relative;isolation:isolate;overflow:hidden;background:#e3f5eb;color:#154d3c;border:1px solid #c3e4d3;border-radius:18px;padding:20px 24px;margin:0 0 18px;box-shadow:none;text-align:left}
+.hw-study .hw-overview::after{content:"";position:absolute;z-index:-1;width:190px;height:190px;border:22px solid #d1edde;border-radius:50%;right:-37px;top:-75px;pointer-events:none}
+.hw-study .hw-overview h3{position:relative;margin:2px 0 5px;color:#173c31;font-size:clamp(25px,4vw,34px);line-height:1.14}
+.hw-study .hw-overview p{color:#34594d;font-size:14px}
+.hw-eyebrow{display:block;color:#1b634d;font-weight:850;letter-spacing:.1em;font-size:11px}
+.hw-study .hw-fold{border-color:#d5e5df;margin-bottom:13px}
+.hw-study .hw-fold>summary{background:#f1f8f4;color:#1c4a3b;padding:13px 15px}
+.hw-study .hw-count{background:#d8eee3;color:#1a4c3c}
+.hw-study .hw-student-row{padding:15px 16px;border-color:#e1ede8}
+.hw-study .hw-deadline-cell{color:#284b40}
+.hw-study .hw-do,.hw-study .hw-submit-area button{display:inline-flex;align-items:center;justify-content:center;background:#21654f;color:#fff;border:1px solid #174a3a;border-radius:10px;min-height:42px;padding:9px 15px;text-decoration:none;box-shadow:none;font-weight:800}
+.hw-study .hw-do:hover,.hw-study .hw-submit-area button:not(:disabled):hover{background:#194d3c;color:#fff}
+.hw-study .hw-submit-area button:disabled{background:#e3eae6;border-color:#d4dfd8;color:#50625a;cursor:not-allowed;opacity:1}
+.hw-study .hw-reader h3{margin:14px 0 5px;color:#183d32;overflow-wrap:anywhere}
+.hw-reader .hw-reader-due{font-size:14px;color:#34594d}
+.hw-reader .hw-reader-note{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;background:#fff7e3;border-radius:10px}
+.hw-reader progress{width:100%;accent-color:#21654f;min-height:11px}
+.hw-reader .hw-questions{display:grid;gap:12px;margin-top:14px}
+.hw-reader fieldset{border:1px solid #d1e2da;background:#fff;border-radius:12px;min-width:0;margin:0;padding:9px 13px 12px}
+.hw-reader legend{font-weight:800;color:#183d32;max-width:100%;white-space:normal;overflow-wrap:anywhere;padding:0 5px}
+.hw-reader fieldset label{display:flex;gap:8px;align-items:center;min-height:42px;padding:4px 8px;margin:2px 0;border-radius:9px;cursor:pointer;overflow-wrap:anywhere}
+.hw-reader fieldset label:has(:checked){background:#dcf1e6;color:#174b39}
+.hw-reader fieldset input[type=radio]{width:17px;height:17px;min-width:17px;accent-color:#21654f;margin:0}
+.hw-reader .hw-submit-area{border-top:1px solid #cde1d8;padding:12px 0 0}
+.hw-reader .hw-submit-area p{margin:4px 0 10px}
+.hw-reader .hw-submit-area p:empty{display:none}
+
 .hw-shell{background:#fbfcff;color:#1c2e54;container-type:inline-size}
 .hw-overview{padding:0 0 13px;border-bottom:1px solid #e4e9f7;margin-bottom:15px}
 .hw-overview h3{margin:0 0 4px;color:#243371;font-size:clamp(20px,3vw,26px)}
@@ -378,7 +406,7 @@ function enhanceTeacherSections(root){
  root.dataset.sectionsEnhanced='true';
 }
 
-import { renderManagedHomework, renderHomeworkHome } from './homework-demo-teacher.js?v=20261211-2';
+import { renderManagedHomework, renderHomeworkHome } from './homework-demo-teacher.js?v=20261211-teslim-1';
 const canSeeHomeworkPilot=(role,p)=>p?.active===true&&p.role===role&&(role==='teacher'||(role==='student'&&String(p.student_code)==='1001'&&p.display_name==='Demo Öğrenci'));
 async function renderHomeworkPilot(page,role){
  const account=me?.id;
