@@ -65,13 +65,20 @@ async function loadHomeworkStatus(db){
  if(r.error||c.error)throw Error('Ödev durumu alınamadı');
  return {rows:r.data||[],dones:c.data||[]};
 }
-function deadlinePill(parent,a){
+function deadlinePill(parent,a,home=false){
  const n=add(parent,'strong','');n.dataset.homeworkDeadline=a.ends_at;n.className='homework-deadline';
+ if(home){n.dataset.homeworkHomeDeadline='true';n.title='Son teslim: '+formatter.format(new Date(a.ends_at))}
  updateDeadlinePill(n);return n;
+}
+export function homeDeadlineLabel(left){
+ if(left<=0)return remainingLabel(left);
+ const day=86400000, rounded=Math.ceil(left/day);
+ const label=rounded>=2&&rounded*day-left<=90*60000?rounded+' gün kaldı':remainingLabel(left);
+ return 'Ödev teslimine '+label;
 }
 function updateDeadlinePill(n){
  const left=Date.parse(n.dataset.homeworkDeadline)-Date.now();
- n.textContent=remainingLabel(left);
+ n.textContent=n.dataset.homeworkHomeDeadline==='true'?homeDeadlineLabel(left):remainingLabel(left);
  n.dataset.urgent=left<=6*3600000?'true':'false';
 }
 function liveHomework(root,active,refresh,period){
@@ -108,7 +115,7 @@ export function renderHomeworkHome(root,db,active,openHomework){
   summary.textContent=caps.join(' · ')+(errored?' · Son kayıtlar gösteriliyor.':'');
   detail.replaceChildren();
   next.slice(0,3).forEach(a=>{
-    const entry=add(detail,'li');add(entry,'span',a.title);deadlinePill(entry,a);
+    const entry=add(detail,'li');add(entry,'span',a.title);deadlinePill(entry,a,true);
   });
   panel.dataset.hasHomework=next.length?'true':'false';
  }
