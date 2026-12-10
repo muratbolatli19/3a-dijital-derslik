@@ -66,12 +66,14 @@ async function load(){
  const tab=new URLSearchParams(location.search).get('tab')||'online',isPdf=tab==='pdf';
  $('testHeading').textContent=isPdf?'📥 İndirilebilir PDF Testler':'📝 Online Testler';
  const root=$('tests');root.replaceChildren();
- const allItems=(tests||[]).filter(t=>t.mode!=='game'&&(isPdf?!!t.pdf_url:t.questions.length>0));
+ const homeworkTest=new URLSearchParams(location.search).get('odevtest');
+ const allItems=(tests||[]).filter(t=>!homeworkTest||t.id===homeworkTest).filter(t=>t.mode!=='game'&&(isPdf?!!t.pdf_url:t.questions.length>0));
  const weekOf=t=>{const d=new Date(t.created_at);if(!Number.isFinite(+d))return 'Tarihsiz';d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10)};
- const weeks=[...new Set(allItems.map(weekOf).concat(isPdf?['2026-11-23','2026-10-26']:[]))].sort().reverse();
+ if(homeworkTest&&!allItems.length){const notice=document.createElement('p');notice.textContent='Atanan içerik artık yayında değil.';root.append(notice);return}
+ const weeks=[...new Set(allItems.map(weekOf).concat(isPdf&&!homeworkTest?['2026-11-23','2026-10-26']:[]))].sort().reverse();
  for(const [wi,week] of weeks.entries()){const weekBox=document.createElement('details');weekBox.className='subject-fold';weekBox.open=wi===0;const wh=document.createElement('summary');wh.textContent='📅 '+week+' haftası'+(wi===0?' · Son hafta':'');weekBox.append(wh);root.append(weekBox);const items=allItems.filter(t=>weekOf(t)===week);
  for(const subject of ['Türkçe','Matematik','Fen Bilimleri','Hayat Bilgisi']){
-  const fold=document.createElement('details');fold.className='subject-fold';fold.open=false;
+  const fold=document.createElement('details');fold.className='subject-fold';fold.open=!!homeworkTest&&items.some(t=>t.subject===subject);
   const heading=document.createElement('summary');heading.textContent=({'Türkçe':'📚','Matematik':'🧮','Fen Bilimleri':'🔬','Hayat Bilgisi':'🌱'}[subject])+' '+subject;fold.append(heading);
   const matching=items.filter(t=>t.subject===subject);
   for(const t of matching){
@@ -82,7 +84,7 @@ async function load(){
    else{const button=document.createElement('button'),result=completed.get(t.id);button.textContent=result?'✅ Tamamlandı · '+result.score+' puan':'🚀 Testi çöz';button.disabled=!!result;button.onclick=()=>start(t);p.append(button)}
    fold.append(p);
   }
-  if(isPdf){
+  if(isPdf&&!homeworkTest){
     const local=pdfKitaplik.find(x=>x.subject===subject&&(x.week||'2026-10-26')===week);
     if(local && !matching.some(t=>t.title===local.title)){
       const href='./'+encodeURIComponent(local.file);
