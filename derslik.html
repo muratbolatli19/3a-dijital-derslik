@@ -304,6 +304,7 @@ function enhanceTeacherSections(root){
  root.dataset.sectionsEnhanced='true';
 }
 
+import { renderManagedHomework } from './homework-demo-teacher.js?v=20261210-1';
 const homeworkPilot=[
  {q:'“Yağmur yağdığı için maç ertelendi.” cümlesinde maç neden ertelendi?',o:['Yağmur yağdığı için','Maç bittiği için','Saha boş olduğu için'],a:0,n:'“Yağmur yağdığı için” ifadesi maçın ertelenme nedenini bildirir.'},
  {q:'Mert okumaya 14.20’de başladı, 14.45’te bitirdi. Kaç dakika okudu?',o:['15 dakika','20 dakika','25 dakika'],a:2,n:'Aynı saat içinde 45 − 20 = 25 dakika geçmiştir.'},
@@ -318,6 +319,8 @@ async function renderHomeworkPilot(page,role){
  const button=(root,label,fn)=>{const b=add(root,'button',label);b.type='button';b.onclick=fn;return b};
  page.replaceChildren();
  if(!account||!active())return;
+ const managed=add(page,'section','');
+ renderManagedHomework(managed,db,role,()=>active()&&page.contains(managed)).catch(()=>{if(active()&&page.contains(managed))managed.textContent='Ödev yönetimi yüklenemedi.'});
  const card=add(page,'article','');card.className='panel';
  add(card,'h3',role==='teacher'?'Demo Ödev Takibi':'Hafta Sonu Tekrarı');
  add(card,'p','Demo Öğrenciye özel • Örnek ödev • 3 soru');
