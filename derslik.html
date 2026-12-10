@@ -406,7 +406,7 @@ function enhanceTeacherSections(root){
  root.dataset.sectionsEnhanced='true';
 }
 
-import { renderManagedHomework, renderHomeworkHome } from './homework-demo-teacher.js?v=20261211-teslim-1';
+import { renderManagedHomework, renderHomeworkHome } from './homework-demo-teacher.js?v=20261211-teslim-2';
 const canSeeHomeworkPilot=(role,p)=>p?.active===true&&p.role===role&&(role==='teacher'||(role==='student'&&String(p.student_code)==='1001'&&p.display_name==='Demo Öğrenci'));
 async function renderHomeworkPilot(page,role){
  const account=me?.id;

@@ -1,4 +1,4 @@
-import { demoHomeworkTest, homeworkReader } from './odev-coz.js';
+import { demoHomeworkTest, homeworkReader } from './odev-coz.js?v=2';
 const kinds={online:'Online test',pdf:'İndirilebilir ödev (PDF)',game:'Oyun',reading:'Okuma'};
 const reading=[
  ['Kayıp Anahtarın Sırrı','okuma-anlama.html?v=20261205-okuma-kaydi'],

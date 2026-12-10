@@ -3,8 +3,10 @@ const button=(root,label,listener)=>{const b=create(root,'button',label);b.type=
 export async function demoHomeworkTest(db,ref){
  const {data:{session}}=await db.auth.getSession();
  if(!session)throw Error('Oturum sona erdi. Lütfen yeniden giriş yap.');
- const {data,error}=await db.functions.invoke('online-test-api',{body:{action:'list'}});
- if(error)throw Error('Sorular yüklenemedi.');
+ // Match the existing online test centre's request headers.
+ const res=await fetch('https://zhmkyfouskthqgrhvhqp.supabase.co/functions/v1/online-test-api',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:'sb_publishable_YcqB4BO9knYzHk4KKLye3A_ilBb6I9u','Content-Type':'application/json'},body:JSON.stringify({action:'list'})});
+ if(!res.ok)throw Error('Sorular yüklenemedi.');
+ const data=await res.json();
  const test=data?.tests?.find(t=>t.id===ref&&t.mode!=='game');
  if(!test||!Array.isArray(test.questions)||!test.questions.length)throw Error('Bu test şu anda açık değil.');
  return test;
