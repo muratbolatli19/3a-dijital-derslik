@@ -48,6 +48,81 @@ export function assignmentStatus(a,completion,now=Date.now()){
  if(now>=new Date(a.ends_at).getTime())return 'Süresi doldu';
  return 'Açık';
 }
+
+export function remainingLabel(ms){
+ if(ms<=0)return 'Süre doldu';
+ const totalMinutes=Math.ceil(ms/60000);
+ const days=Math.floor(totalMinutes/1440), hours=Math.floor((totalMinutes%1440)/60), mins=totalMinutes%60;
+ if(days)return days+' gün'+(hours?' '+hours+' saat':'')+' kaldı';
+ if(hours)return hours+' saat'+(mins?' '+mins+' dk':'')+' kaldı';
+ return mins+' dk kaldı';
+}
+async function loadHomeworkStatus(db){
+ const [r,c]=await Promise.all([
+  db.from('homework_demo_assignments').select('id,kind,title,content_ref,instructions,starts_at,ends_at,cancelled').order('starts_at',{ascending:false}),
+  db.from('homework_demo_completions').select('assignment_id,completed_at')
+ ]);
+ if(r.error||c.error)throw Error('Ödev durumu alınamadı');
+ return {rows:r.data||[],dones:c.data||[]};
+}
+function deadlinePill(parent,a){
+ const n=add(parent,'strong','');n.dataset.homeworkDeadline=a.ends_at;n.className='homework-deadline';
+ updateDeadlinePill(n);return n;
+}
+function updateDeadlinePill(n){
+ const left=Date.parse(n.dataset.homeworkDeadline)-Date.now();
+ n.textContent=remainingLabel(left);
+ n.dataset.urgent=left<=6*3600000?'true':'false';
+}
+function liveHomework(root,active,refresh,period){
+ let ticks=0;
+ const clock=setInterval(()=>{
+  if(!active()){clearInterval(clock);return}
+  if(document.hidden||!root.getClientRects().length)return;
+  root.querySelectorAll('[data-homework-deadline]').forEach(updateDeadlinePill);
+  if(++ticks%period===0)Promise.resolve(refresh()).catch(()=>{});
+ },1000);
+}
+export function renderHomeworkHome(root,db,active,openHomework){
+ root.replaceChildren();
+ const panel=add(root,'section');panel.className='panel homework-home';
+ const heading=add(panel,'h3','📝 Ödev Durumu');heading.style.margin='0 0 7px';
+ const summary=add(panel,'p','Ödevlerin kontrol ediliyor…');summary.setAttribute('role','status');
+ const detail=add(panel,'ul');detail.className='homework-home-list';
+ btn(panel,'Ödevlerime git',openHomework);
+ let snapshot=null,busy=false,key='',errored=false;
+ function paint(){
+  if(!snapshot||!active())return;
+  const now=Date.now(), completed=new Set(snapshot.dones.map(r=>r.assignment_id));
+  const available=snapshot.rows.filter(a=>!a.cancelled);
+  const next=available.filter(a=>!completed.has(a.id)&&now>=Date.parse(a.starts_at)&&now<Date.parse(a.ends_at)).sort((a,b)=>Date.parse(a.ends_at)-Date.parse(b.ends_at));
+  const planned=available.filter(a=>!completed.has(a.id)&&now<Date.parse(a.starts_at)).length;
+  const finished=available.filter(a=>completed.has(a.id)).length;
+  const late=available.filter(a=>!completed.has(a.id)&&now>=Date.parse(a.ends_at)).length;
+  const signature=JSON.stringify([next.map(a=>[a.id,a.title,a.ends_at]),planned,finished,late,errored]);
+  if(key===signature)return;key=signature;
+  const caps=[next.length?next.length+' ödev bekliyor':'Şu anda açık ödev yok'];
+  if(planned)caps.push(planned+' planlandı');
+  if(finished)caps.push(finished+' tamamlandı');
+  if(late)caps.push(late+' süresi doldu');
+  summary.textContent=caps.join(' · ')+(errored?' · Son kayıtlar gösteriliyor.':'');
+  detail.replaceChildren();
+  next.slice(0,3).forEach(a=>{
+    const entry=add(detail,'li');add(entry,'span',a.title);deadlinePill(entry,a);
+  });
+  panel.dataset.hasHomework=next.length?'true':'false';
+ }
+ async function sync(){
+  if(busy||!active())return;
+  busy=true;
+  try{const data=await loadHomeworkStatus(db);if(!active())return;snapshot=data;errored=false;paint()}
+  catch{if(active()){errored=true;if(snapshot)paint();else summary.textContent='Ödev durumu alınamadı. Ödevlerim bölümünden tekrar deneyebilirsin.'}}
+  finally{busy=false}
+ }
+ sync();
+ liveHomework(root,active,()=>{paint();return sync()},5);
+}
+
 export async function renderManagedHomework(root,db,role,active){
  const teacher=role==='teacher';
  const panel=add(root,'article');panel.className='panel';
@@ -99,24 +174,30 @@ export async function renderManagedHomework(root,db,role,active){
   };
   refreshCatalog();
  }
+ const statusHeading=add(panel,'h3',teacher?'Ödev Durumu · Demo Öğrenci':'Ödev Durumu');
+ const statusHint=add(panel,'p',teacher?'Demo Öğrenci “Tamamladım” dediğinde durum bu ekranda otomatik güncellenir.':'Aktif ödevlerin kalan süresini ve gönderdiklerini burada görebilirsin.');
  const controls=add(panel,'div');btn(controls,'Listeyi yenile',()=>refreshList());
  const list=add(panel,'div');list.setAttribute('aria-live','polite');
- let listSeq=0;
- async function refreshList(){
-  const version=++listSeq;
-  list.replaceChildren();add(list,'p','Atamalar yükleniyor…');
+ let listSeq=0,lastKey='',refreshing=false;
+ async function refreshList(silent=false){
+  if(silent&&refreshing)return;
+  const version=++listSeq;refreshing=true;
+  if(!silent&&!list.childNodes.length)add(list,'p','Atamalar yükleniyor…');
   try{
-   const [rows,dones]=await Promise.all([db.from('homework_demo_assignments').select('id,kind,title,content_ref,instructions,starts_at,ends_at,cancelled').order('starts_at',{ascending:false}),db.from('homework_demo_completions').select('assignment_id,completed_at')]);
+   const {rows,dones}=await loadHomeworkStatus(db);
    if(version!==listSeq||!active())return;
-   if(rows.error||dones.error)throw Error();
-   const completed=new Map((dones.data||[]).map(x=>[x.assignment_id,x.completed_at]));
+   const completed=new Map(dones.map(x=>[x.assignment_id,x.completed_at]));
+   const key=JSON.stringify([rows,dones.map(x=>[x.assignment_id,x.completed_at]).sort(),rows.map(a=>assignmentStatus(a,completed.get(a.id)))]);
+   if(silent&&(key===lastKey||list.querySelector('[data-homework-confirm]')))return;
+   lastKey=key;
    list.replaceChildren();
-   if(!rows.data?.length)add(list,'p',teacher?'Henüz tarihli ödev atanmadı.':'Öğretmeniniz henüz tarihli bir ödev vermedi.');
-   for(const a of rows.data||[]){
+   if(!rows.length)add(list,'p',teacher?'Henüz tarihli ödev atanmadı.':'Öğretmeniniz henüz tarihli bir ödev vermedi.');
+   for(const a of rows){
     const done=completed.get(a.id),state=assignmentStatus(a,done);
     const box=add(list,'section');box.className='panel';
     add(box,'h4',a.title);
     add(box,'p',kinds[a.kind]+' · '+state);
+    if(state==='Açık')deadlinePill(box,a);
     add(box,'p','Başlangıç: '+formatter.format(new Date(a.starts_at))+' | Bitiş: '+formatter.format(new Date(a.ends_at)));
     if(a.instructions)add(box,'p',a.instructions).style.whiteSpace='pre-wrap';
     if(done)add(box,'p','Bildirim saati: '+formatter.format(new Date(done)));
@@ -129,6 +210,7 @@ export async function renderManagedHomework(root,db,role,active){
        try{const r=await db.from('homework_demo_assignments').update({cancelled:true}).eq('id',a.id).eq('cancelled',false).select('id').maybeSingle();if(r.error||!r.data)throw Error();if(active())await refreshList()}
        catch{if(active()){info.textContent='İşlem doğrulanamadı. Listeyi yenileyin.';confirm.disabled=false}}
       });
+      confirm.dataset.homeworkConfirm='true';
       const cancel=btn(box,'Vazgeç',()=>{confirm.remove();cancel.remove();retract.hidden=false;info.textContent=''});
      });
     }
@@ -141,17 +223,18 @@ export async function renderManagedHomework(root,db,role,active){
      }
      if(!done){
       const finish=btn(box,'Tamamladım',async()=>{
-       finish.disabled=true;info.textContent='Kaydediliyor…';
+       finish.disabled=true;info.textContent='Öğretmen ekranına kaydediliyor…';
        try{const r=await db.from('homework_demo_completions').insert({assignment_id:a.id});if(r.error&&r.error.code!=='23505')throw Error();if(active())await refreshList()}
        catch{if(active()){info.textContent='Kayıt alınamadı. Teslim süresini kontrol edip listeyi yenileyin.';finish.disabled=false}}
       });
-      add(box,'p','Bu düğme sizin bildiriminizi kaydeder; içerik puanını değiştirmez.');
+      add(box,'p','Tamamladım dediğinde öğretmeninin ödev ekranına kaydedilir. İçerik puanın değişmez.');
      }
     }
    }
   }catch{
-   if(version===listSeq&&active()){list.replaceChildren();add(list,'p','Ödev listesi alınamadı. Listeyi yenileyin.')}
-  }
+   if(!silent&&version===listSeq&&active()){lastKey='';list.replaceChildren();add(list,'p','Ödev listesi alınamadı. Listeyi yenileyin.')}
+  }finally{if(version===listSeq)refreshing=false}
  }
  await refreshList();
+ if(active())liveHomework(root,active,()=>refreshList(true),5);
 }
