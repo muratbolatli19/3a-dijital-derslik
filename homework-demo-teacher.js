@@ -130,118 +130,193 @@ export function renderHomeworkHome(root,db,active,openHomework){
  liveHomework(root,active,()=>{paint();return sync()},5);
 }
 
+
+export function homeworkGroup(a,done,now=Date.now()){
+ const s=assignmentStatus(a,done,now);
+ if(a.cancelled)return 'withdrawn';
+ if(done)return 'done';
+ if(s==='Açık')return 'active';
+ return s==='Planlandı'?'planned':'expired';
+}
+const groupLabels={active:'Aktif',done:'Tamamlandı',planned:'Planlandı',expired:'Süresi doldu',withdrawn:'Geri çekildi'};
+function statusTag(parent,key){
+ const e=add(parent,'span',groupLabels[key]);e.className='hw-badge';e.dataset.hwState=key;return e;
+}
+function datesLabel(x){return formatter.format(new Date(x))}
+function downloadPilotReport(rows,dones){
+ const safe=v=>{let x=String(v??'');if(/^[\s]*[=+@\-]/.test(x))x="'"+x;return '"'+x.replace(/"/g,'""')+'"'};
+ const header=['Ödev','İçerik türü','Öğrenci','Başlangıç','Bitiş','Durum','Bildirim saati'];
+ const lines=rows.map(a=>[a.title,kinds[a.kind],'Demo Öğrenci',datesLabel(a.starts_at),datesLabel(a.ends_at),groupLabels[homeworkGroup(a,dones.get(a.id))],dones.has(a.id)?datesLabel(dones.get(a.id)):'']);
+ const bytes='\ufeff'+[header,...lines].map(x=>x.map(safe).join(';')).join('\r\n');
+ const url=URL.createObjectURL(new Blob([bytes],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='Dijital_Derslik_Demo_Odev_Raporu.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1200);
+}
 export async function renderManagedHomework(root,db,role,active){
  const teacher=role==='teacher';
- const panel=add(root,'article');panel.className='panel';
- add(panel,'h3',teacher?'Demo öğrenciye ödev ver':'Öğretmenimin verdiği ödevler');
- add(panel,'p',teacher?'Alıcı: yalnızca Demo Öğrenci. Saatler Türkiye saatidir. Atamalar sınıfa açılmaz.':'Ödev bağlantısı başlangıç ve bitiş saatleri arasında burada açılır. Mevcut ders içerikleri kendi menülerinde erişilebilir kalır.');
+ const shell=add(root,'article');shell.className='panel hw-shell';
+ const top=add(shell,'header');top.className='hw-overview';
+ add(top,'h3',teacher?'Ödev Takibi':'Ödevlerim');
+ add(top,'p',teacher?'Demo Öğrenci · Atama ve tamamlanma takibi':'Teslim tarihlerini ve tamamladığın ödevleri buradan takip et.');
+ const layout=add(shell,'div');layout.className=teacher?'hw-teacher-layout':'hw-student-layout';
+ const main=add(layout,'section');main.className='hw-main';
+ const control=add(main,'div');control.className='hw-control';
+ let filter=null,csv=null;
  if(teacher){
-  const form=add(panel,'form');
-  const kind=field(form,'Ödev türü','select');
-  kind.replaceChildren(...Object.entries(kinds).map(([key,label])=>new Option(label,key)));
-  const resource=field(form,'Yayımdaki içerik','select');resource.required=true;
+  filter=field(control,'Durum filtresi','select');filter.replaceChildren(new Option('Tüm durumlar',''),...Object.entries(groupLabels).map(([key,label])=>new Option(label,key)));
+  csv=btn(control,'Raporu indir',()=>{const rows=filtered(snapshot?.rows||[]);if(rows.length)downloadPilotReport(rows,mapDone())});
+  csv.className='alt';csv.disabled=true;
+ }
+ const list=add(main,'div');list.className='hw-list';
+ const notice=add(main,'p');notice.className='hw-notice';notice.setAttribute('role','status');
+ let snapshot=null,refreshing=false,seq=0,lastKey='',openRows=new Set(),openedGroups=new Map();
+ function mapDone(){return new Map((snapshot?.dones||[]).map(r=>[r.assignment_id,r.completed_at]))}
+ const sorted=rows=>[...rows].sort((a,b)=>new Date(a.ends_at)-new Date(b.ends_at));
+ function filtered(rows){const dones=mapDone();return sorted(rows).filter(a=>!filter?.value||homeworkGroup(a,dones.get(a.id))===filter.value)}
+ if(filter)filter.onchange=()=>paint(false);
+ if(teacher){
+  const formPanel=add(layout,'aside');formPanel.className='hw-form-panel';
+  add(formPanel,'h4','Hızlı Ödev Oluştur');
+  const form=add(formPanel,'form');
+  const kind=field(form,'1. Ödev türü','select');kind.replaceChildren(...Object.entries(kinds).map(([k,label])=>new Option(label,k)));
+  const resource=field(form,'2. Yayımdaki içerik','select');resource.required=true;
+  const who=add(form,'p','Alıcı: Demo Öğrenci');who.className='hw-demo-target';
+  const start=field(form,'3. Başlangıç tarihi ve saati','datetime-local');start.required=true;
+  const end=field(form,'4. Bitiş tarihi ve saati','datetime-local');end.required=true;
   const instructions=field(form,'Öğretmen notu (isteğe bağlı)','textarea');instructions.maxLength=1200;
-  const dates=add(form,'div');dates.className='grid';
-  const start=field(dates,'Başlangıç tarihi ve saati','datetime-local');start.required=true;
-  const end=field(dates,'Bitiş tarihi ve saati','datetime-local');end.required=true;
   const submit=add(form,'button','Demo Öğrenciye ata');submit.type='submit';
-  const message=add(form,'p');message.setAttribute('role','status');
-  let items=[], seq=0, saving=false;
+  const msg=add(form,'p');msg.setAttribute('role','status');
+  let options=[],request=0,saving=false;
   async function refreshCatalog(){
-   const version=++seq;items=[];submit.disabled=true;resource.disabled=true;
+   const n=++request;options=[];submit.disabled=true;resource.disabled=true;msg.textContent='';
    resource.replaceChildren(new Option('İçerikler yükleniyor…',''));
    try{
-    const list=await catalog(db,kind.value);
-    if(version!==seq||!active())return;
-    items=list;
-    resource.replaceChildren(new Option(items.length?'İçerik seçin':'Bu türde yayımlanmış içerik yok',''),...items.map(([text,ref])=>new Option(text,ref)));
-    resource.disabled=!items.length;submit.disabled=!items.length;
-   }catch{
-    if(version!==seq||!active())return;
-    resource.replaceChildren(new Option('İçerikler alınamadı',''));
-    message.textContent='İçerik listesi alınamadı. Türü değiştirip yeniden deneyin.';
-   }
+    const data=await catalog(db,kind.value);if(n!==request||!active())return;options=data;
+    resource.replaceChildren(new Option(data.length?'İçerik seçin':'Bu türde yayımlanmış içerik yok',''),...data.map(([label,url])=>new Option(label,url)));
+    resource.disabled=!data.length;submit.disabled=!data.length||saving;
+   }catch{if(n===request&&active()){resource.replaceChildren(new Option('İçerikler alınamadı',''));msg.textContent='İçerikler alınamadı. Türü yeniden seçin.'}}
   }
-  kind.onchange=()=>{message.textContent='';refreshCatalog()};
+  kind.onchange=refreshCatalog;
   form.onsubmit=async e=>{
-   e.preventDefault();
-   if(saving||!active())return;
-   const startDate=asIstanbulTime(start.value),endDate=asIstanbulTime(end.value),item=items.find(x=>x[1]===resource.value);
-   if(!startDate||!endDate||endDate<=startDate||endDate.getTime()<=Date.now()){message.textContent='Bitiş, başlangıçtan ve şu anki saatten sonra olmalı.';return}
-   if(!item){message.textContent='Önce bir içerik seçin.';return}
-   saving=true;submit.disabled=true;message.textContent='Kaydediliyor…';
+   e.preventDefault();if(saving||!active())return;
+   const first=asIstanbulTime(start.value),last=asIstanbulTime(end.value),item=options.find(x=>x[1]===resource.value);
+   if(!item){msg.textContent='Önce bir içerik seçin.';return}
+   if(!first||!last||last<=first||last.getTime()<=Date.now()){msg.textContent='Bitiş, başlangıçtan ve şu anki saatten sonra olmalı.';return}
+   saving=true;submit.disabled=true;msg.textContent='Kaydediliyor…';
    try{
-    const r=await db.from('homework_demo_assignments').insert({kind:kind.value,title:item[0].slice(0,180),content_ref:item[1],instructions:instructions.value.trim(),starts_at:startDate.toISOString(),ends_at:endDate.toISOString()});
+    const r=await db.from('homework_demo_assignments').insert({kind:kind.value,title:item[0].slice(0,180),content_ref:item[1],instructions:instructions.value.trim(),starts_at:first.toISOString(),ends_at:last.toISOString()});
     if(!active())return;
-    if(r.error){message.textContent='Atama kaydedilemedi. Tarihleri kontrol edip tekrar deneyin.';return}
-    resource.value='';instructions.value='';message.textContent='Yalnızca Demo Öğrenciye atandı.';
-    await refreshList();
-   }catch{if(active())message.textContent='Atama doğrulanamadı. Tekrar denemeden önce listeyi yenileyin.'}
-   finally{saving=false;submit.disabled=!items.length}
+    if(r.error){msg.textContent='Atama kaydedilemedi. Tarihleri kontrol edip tekrar deneyin.';return}
+    resource.value='';instructions.value='';msg.textContent='Demo Öğrenciye atandı.';await refresh(false);
+   }catch{if(active())msg.textContent='Atama doğrulanamadı. Yeniden atamadan önce listeyi kontrol edin.'}
+   finally{saving=false;submit.disabled=!options.length}
   };
   refreshCatalog();
  }
- const statusHeading=add(panel,'h3',teacher?'Ödev Durumu · Demo Öğrenci':'Ödev Durumu');
- const statusHint=add(panel,'p',teacher?'Demo Öğrenci “Tamamladım” dediğinde durum bu ekranda otomatik güncellenir.':'Aktif ödevlerin kalan süresini ve gönderdiklerini burada görebilirsin.');
- const controls=add(panel,'div');btn(controls,'Listeyi yenile',()=>refreshList());
- const list=add(panel,'div');list.setAttribute('aria-live','polite');
- let listSeq=0,lastKey='',refreshing=false;
- async function refreshList(silent=false){
-  if(silent&&refreshing)return;
-  const version=++listSeq;refreshing=true;
-  if(!silent&&!list.childNodes.length)add(list,'p','Atamalar yükleniyor…');
-  try{
-   const {rows,dones}=await loadHomeworkStatus(db);
-   if(version!==listSeq||!active())return;
-   const completed=new Map(dones.map(x=>[x.assignment_id,x.completed_at]));
-   const key=JSON.stringify([rows,dones.map(x=>[x.assignment_id,x.completed_at]).sort(),rows.map(a=>assignmentStatus(a,completed.get(a.id)))]);
-   if(silent&&(key===lastKey||list.querySelector('[data-homework-confirm]')))return;
-   lastKey=key;
-   list.replaceChildren();
-   if(!rows.length)add(list,'p',teacher?'Henüz tarihli ödev atanmadı.':'Öğretmeniniz henüz tarihli bir ödev vermedi.');
-   for(const a of rows){
-    const done=completed.get(a.id),state=assignmentStatus(a,done);
-    const box=add(list,'section');box.className='panel';
-    add(box,'h4',a.title);
-    add(box,'p',kinds[a.kind]+' · '+state);
-    if(state==='Açık')deadlinePill(box,a);
-    add(box,'p','Başlangıç: '+formatter.format(new Date(a.starts_at))+' | Bitiş: '+formatter.format(new Date(a.ends_at)));
-    if(a.instructions)add(box,'p',a.instructions).style.whiteSpace='pre-wrap';
-    if(done)add(box,'p','Bildirim saati: '+formatter.format(new Date(done)));
-    const info=add(box,'p');info.setAttribute('role','status');
-    if(teacher&&!a.cancelled){
-     const retract=btn(box,'Ödevi geri çek',()=>{
-      retract.hidden=true;info.textContent='Demo Öğrenci bu atamayı artık görmeyecek.';
-      const confirm=btn(box,'Geri çekmeyi onayla',async()=>{
-       confirm.disabled=true;
-       try{const r=await db.from('homework_demo_assignments').update({cancelled:true}).eq('id',a.id).eq('cancelled',false).select('id').maybeSingle();if(r.error||!r.data)throw Error();if(active())await refreshList()}
-       catch{if(active()){info.textContent='İşlem doğrulanamadı. Listeyi yenileyin.';confirm.disabled=false}}
-      });
-      confirm.dataset.homeworkConfirm='true';
-      const cancel=btn(box,'Vazgeç',()=>{confirm.remove();cancel.remove();retract.hidden=false;info.textContent=''});
+ function detailsLink(row,id,detail){
+  const b=btn(row,openRows.has(id)?'Kapat':'İncele',()=>{
+   const show=detail.hidden;
+   detail.hidden=!show;b.textContent=show?'Kapat':'İncele';b.setAttribute('aria-expanded',String(show));
+   if(show)openRows.add(id);else openRows.delete(id);
+  });
+  b.className='alt';
+  b.setAttribute('aria-expanded',String(openRows.has(id)));
+ }
+ function renderTeacher(rows,dones){
+  csv.disabled=!rows.length;
+  if(!rows.length){add(list,'p','Bu durumda ödev bulunmuyor.');return}
+  const table=add(list,'table');table.className='hw-table';
+  const header=add(add(table,'thead'),'tr');
+  ['Ödev','Bitiş tarihi','Tamamlayan','Durum','İşlem'].forEach(x=>{const th=add(header,'th',x);th.scope='col'});
+  const body=add(table,'tbody');
+  rows.forEach(a=>{
+   const done=dones.get(a.id),status=homeworkGroup(a,done);
+   const row=add(body,'tr');row.className='hw-table-row';
+   function cell(label){const c=add(row,'td');c.dataset.label=label;return c}
+   const title=cell('Ödev');add(title,'strong',a.title);add(title,'small',kinds[a.kind]);
+   add(cell('Bitiş tarihi'),'time',datesLabel(a.ends_at)).dateTime=a.ends_at;
+   add(cell('Tamamlayan'),'span',done?'1 / 1':'0 / 1');
+   statusTag(cell('Durum'),status);
+   const action=cell('İşlem');
+   const sub=add(body,'tr');sub.className='hw-table-detail';sub.hidden=!openRows.has(a.id);
+   detailsLink(action,a.id,sub);
+   const content=add(sub,'td');content.colSpan=5;
+   add(content,'h4',a.title);
+   add(content,'p','Başlangıç: '+datesLabel(a.starts_at)+' · Bitiş: '+datesLabel(a.ends_at));
+   const grid=add(content,'dl');grid.className='hw-detail-grid';
+   const fields=[['Öğrenci','Demo Öğrenci'],['Durum',groupLabels[status]],['Sonuç',done?'Öğrenci tamamladığını bildirdi':'Henüz tamamlanma bildirimi yok'],['Teslim',done?datesLabel(done):'—']];
+   fields.forEach(([k,v])=>{const f=add(grid,'div');add(f,'dt',k);add(f,'dd',v)});
+   if(a.instructions)add(content,'p',a.instructions).className='hw-instructions';
+   if(!a.cancelled){
+    const msg=add(content,'p');msg.setAttribute('role','status');
+    const retract=btn(content,'Ödevi geri çek',()=>{
+     retract.hidden=true;msg.textContent='Demo Öğrenci bu atamayı artık görmeyecek.';
+     const confirm=btn(content,'Onayla',async()=>{
+      confirm.disabled=true;
+      try{const r=await db.from('homework_demo_assignments').update({cancelled:true}).eq('id',a.id).eq('cancelled',false).select('id').maybeSingle();if(r.error||!r.data)throw Error();if(active())await refresh(false)}
+      catch{if(active()){msg.textContent='İşlem doğrulanamadı. Listeyi kontrol edin.';confirm.disabled=false}}
+     });confirm.dataset.homeworkConfirm='true';
+     const cancel=btn(content,'Vazgeç',()=>{confirm.remove();cancel.remove();retract.hidden=false;msg.textContent=''});
+    });retract.className='alt';
+   }
+  });
+ }
+ function renderStudent(rows,dones){
+  const groups=[
+   {id:'active',label:'Aktif ödevlerim',on:true,test:k=>k==='active',empty:'Şu anda aktif ödevin yok.'},
+   {id:'done',label:'Tamamlanan ödevler',on:false,test:k=>k==='done',empty:'Henüz tamamlanan ödevin yok.'},
+   {id:'other',label:'Planlanan ve süresi dolan ödevler',on:false,test:k=>k==='planned'||k==='expired'}
+  ];
+  for(const group of groups){
+   const current=sorted(rows.filter(a=>group.test(homeworkGroup(a,dones.get(a.id)))));
+   if(!current.length&&!group.empty)continue;
+   const fold=add(list,'details');fold.className='hw-fold';fold.open=openedGroups.get(group.id)??group.on;
+   fold.ontoggle=()=>{if(fold.isConnected)openedGroups.set(group.id,fold.open)};
+   const label=add(fold,'summary');add(label,'span',group.label);add(label,'span',String(current.length)).className='hw-count';
+   if(!current.length){add(fold,'p',group.empty).className='hw-empty';continue}
+   const flow=add(fold,'div');flow.className='hw-student-rows';
+   for(const a of current){
+    const done=dones.get(a.id),state=homeworkGroup(a,done);
+    const box=add(flow,'section');box.className='hw-student-row';
+    const title=add(box,'div');add(title,'h4',a.title);
+    const meta=add(title,'div');meta.className='hw-row-meta';add(meta,'span',kinds[a.kind]);statusTag(meta,state);
+    if(a.instructions)add(title,'p',a.instructions).className='hw-instructions';
+    const dates=add(box,'div');dates.className='hw-deadline-cell';add(dates,'small','Bitiş tarihi');
+    add(dates,'time',datesLabel(a.ends_at)).dateTime=a.ends_at;
+    if(state==='active')deadlinePill(dates,a);
+    if(state==='planned')add(dates,'small','Açılış: '+datesLabel(a.starts_at));
+    if(done)add(dates,'small','Teslim: '+datesLabel(done));
+    if(state==='active'){
+     const actions=add(box,'div');actions.className='hw-row-actions';const url=href(a);
+     if(url){const link=add(actions,'a',a.kind==='pdf'?'PDF’yi aç':'İçeriği aç');link.href=url;link.target='_blank';link.rel='noopener';link.onclick=e=>{if(!active()||Date.now()>=Date.parse(a.ends_at)){e.preventDefault();refresh(false)}}}
+     const status=add(actions,'p');status.setAttribute('role','status');
+     const finish=btn(actions,'Tamamladım',async()=>{
+      finish.disabled=true;status.textContent='Kaydediliyor…';
+      try{const r=await db.from('homework_demo_completions').insert({assignment_id:a.id});if(r.error&&r.error.code!=='23505')throw Error();if(active()){openedGroups.set('done',true);notice.textContent='Ödev tamamlananlara taşındı.';await refresh(false)}}
+      catch{if(active()){status.textContent='Kayıt alınamadı. Teslim süresini kontrol edin.';finish.disabled=false}}
      });
-    }
-    if(!teacher&&(state==='Açık'||(done&&Date.now()<new Date(a.ends_at).getTime()))){
-     const url=href(a);
-     if(url){
-      const link=add(box,'a',a.kind==='pdf'?'İndirilebilir ödevi aç':'İçeriği aç');
-      link.href=url;link.target='_blank';link.rel='noopener';
-      link.onclick=e=>{if(!active()||Date.now()>=new Date(a.ends_at).getTime()){e.preventDefault();refreshList()}};
-     }
-     if(!done){
-      const finish=btn(box,'Tamamladım',async()=>{
-       finish.disabled=true;info.textContent='Öğretmen ekranına kaydediliyor…';
-       try{const r=await db.from('homework_demo_completions').insert({assignment_id:a.id});if(r.error&&r.error.code!=='23505')throw Error();if(active())await refreshList()}
-       catch{if(active()){info.textContent='Kayıt alınamadı. Teslim süresini kontrol edip listeyi yenileyin.';finish.disabled=false}}
-      });
-      add(box,'p','Tamamladım dediğinde öğretmeninin ödev ekranına kaydedilir. İçerik puanın değişmez.');
-     }
+     if(!url){finish.disabled=true;status.textContent='İçerik bağlantısı bulunamadı.'}
     }
    }
-  }catch{
-   if(!silent&&version===listSeq&&active()){lastKey='';list.replaceChildren();add(list,'p','Ödev listesi alınamadı. Listeyi yenileyin.')}
-  }finally{if(version===listSeq)refreshing=false}
+  }
  }
- await refreshList();
- if(active())liveHomework(root,active,()=>refreshList(true),5);
+ function paint(silent){
+  if(!active()||!snapshot)return;
+  const dones=mapDone(),full=snapshot.rows;
+  const k=JSON.stringify([full,snapshot.dones.map(d=>[d.assignment_id,d.completed_at]).sort(),full.map(a=>homeworkGroup(a,dones.get(a.id))),filter?.value]);
+  if(silent&&(k===lastKey||list.querySelector('[data-homework-confirm]')))return;
+  lastKey=k;list.replaceChildren();
+  if(teacher)renderTeacher(filtered(full),dones);else renderStudent(full,dones);
+ }
+ async function refresh(silent=false){
+  if(silent&&refreshing)return;
+  const n=++seq;refreshing=true;
+  try{
+   const data=await loadHomeworkStatus(db);
+   if(n!==seq||!active())return;
+   snapshot=data;paint(silent);
+  }catch{if(!silent&&n===seq&&active())notice.textContent='Ödev bilgileri alınamadı. Tekrar deneyin.'}
+  finally{if(n===seq)refreshing=false}
+ }
+ const reload=btn(control,'Yenile',()=>refresh(false));reload.className='alt';
+ await refresh(false);
+ if(active())liveHomework(root,active,()=>refresh(true),5);
 }
