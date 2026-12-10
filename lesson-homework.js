@@ -74,15 +74,33 @@ export function renderAssignedHomework(root,db,id,active){
  refresh();
  const timer=setInterval(()=>{if(!active()||!root.isConnected){clearInterval(timer);return}if(!document.hidden)refresh()},10000)
 }
-export function renderTeacherHomeworkBank(root,db,id,active){
+export function renderTeacherHomeworkBank(root,db,id,active,renderDemo){
  root.replaceChildren();
  const panel=add(root,'section');panel.className='panel hw-shell hw-study hw-bank';
  const header=add(panel,'div');header.className='hw-overview';
- add(header,'span','ÖĞRETMEN PANELİ').className='hw-eyebrow';add(header,'h3','Ödev Testleri');
- add(header,'p','Bu katalog yalnızca öğretmene görünür. Seçtiğiniz test, başlangıç zamanı geldiğinde yalnızca gönderdiğiniz öğrencinin ana ekranına düşer.');
- const form=add(panel,'form');form.className='hw-bank-form';
- const test=field(form,'Ödev testi','select');test.required=true;
- const scope=field(form,'Kime gönderilecek?','select');scope.required=true;
+ add(header,'span','ÖĞRETMEN PANELİ').className='hw-eyebrow';add(header,'h3','Ödev Yönetimi');
+ add(header,'p','Ödevi inceleyin, gönderin ve teslimleri aynı yerden takip edin.');
+ const tabs=add(panel,'div');tabs.className='hw-manage-tabs';tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Ödev yönetimi');
+ const bankTab=button(tabs,'Ödev Testleri',()=>openTab(0),'alt');
+ const historyTab=button(tabs,'Ödev Takibi',()=>openTab(1),'alt');
+ const bank=add(panel,'section'),history=add(panel,'section');
+ const bodies=[bank,history],tabButtons=[bankTab,historyTab];
+ tabButtons.forEach((b,i)=>{b.id='hw-management-tab-'+i;b.setAttribute('role','tab');b.setAttribute('aria-controls','hw-management-body-'+i);b.onkeydown=e=>{
+  if(!['ArrowRight','ArrowLeft','Home','End'].includes(e.key))return;e.preventDefault();
+  const j=e.key==='Home'?0:e.key==='End'?1:1-i;openTab(j);tabButtons[j].focus();
+ };const body=bodies[i];body.id='hw-management-body-'+i;body.setAttribute('role','tabpanel');body.setAttribute('aria-labelledby',b.id)});
+ function openTab(j){tabButtons.forEach((b,i)=>{b.setAttribute('aria-selected',String(i===j));b.tabIndex=i===j?0:-1;bodies[i].hidden=i!==j});if(j===1)drawHistory()}
+ const bankGrid=add(bank,'div');bankGrid.className='hw-management-grid';
+ const controls=add(bankGrid,'div');
+ add(controls,'h4','Testi seç ve incele');
+ const testRow=add(controls,'div');testRow.className='hw-management-pick';
+ const test=field(testRow,'Ödev testi','select');test.required=true;
+ const inspect=button(testRow,'İncele',()=>viewTest(bankPreview,test.value), 'alt');inspect.disabled=true;
+ const bankPreview=add(bankGrid,'aside');bankPreview.className='hw-management-preview';bankPreview.setAttribute('aria-label','Test içeriği');
+ add(bankPreview,'p','İncele’ye dokunduğunuzda sorular ve cevap anahtarı burada açılır.');
+ const form=add(controls,'form');form.className='hw-bank-form';form.hidden=true;
+ const openForm=button(controls,'Ödev olarak ver',()=>{form.hidden=false;scope.focus()},'hw-do');openForm.disabled=true;
+  const scope=field(form,'Kime gönderilecek?','select');scope.required=true;
  scope.replaceChildren(new Option('Alıcı seçin',''),new Option('Öğrenci seç','selection'),new Option('3/A’nın tamamı (Demo hariç)','class'));
  const roster=add(form,'fieldset');roster.hidden=true;add(roster,'legend','Öğrencileri seçin');
  const rosterWrap=add(roster,'div');rosterWrap.className='hw-assigned-roster';
@@ -90,12 +108,56 @@ export function renderTeacherHomeworkBank(root,db,id,active){
  start.value=formatLocal(new Date());end.value=formatLocal(new Date(Date.now()+86400000));start.required=true;end.required=true;
  const notes=field(form,'Öğretmen notu (isteğe bağlı)','textarea');notes.maxLength=1200;
  const save=add(form,'button','Gönder');save.type='submit';save.className='hw-do';save.disabled=true;
- const msg=add(form,'p');msg.setAttribute('role','status');const history=add(panel,'section');add(history,'h4','Gönderilen ödevler');const results=add(history,'div');
+ const msg=add(form,'p');msg.setAttribute('role','status');
+ const historyGrid=add(history,'div');historyGrid.className='hw-management-grid';
+ const sent=add(historyGrid,'div');add(sent,'h4','Gönderilen ödevler');const results=add(sent,'div');const historyStatus=add(sent,'p');historyStatus.setAttribute('role','status');
+ const historyPreview=add(historyGrid,'aside');historyPreview.className='hw-management-preview';historyPreview.setAttribute('aria-label','Gönderilen ödevin içeriği');add(historyPreview,'p','Gönderilen bir ödevi inceleyerek sorularını ve teslim durumunu görün.');
+ if(renderDemo){
+  const demo=add(history,'details');demo.className='hw-demo-history';add(demo,'summary','Demo Ödev Takibi');const mount=add(demo,'div');
+  let opened=false;demo.ontoggle=()=>{if(demo.open&&!opened){opened=true;renderDemo(mount)}};
+ }
+ const revisions=new WeakMap();
+ function resetPreview(target,message){revisions.set(target,{});target.replaceChildren();add(target,'p',message)}
+ async function viewTest(target,ref,batch=null){
+  if(!ref||!active())return;
+  const rev={};revisions.set(target,rev);target.replaceChildren();
+  const loading=add(target,'p','Test soruları yükleniyor…');loading.setAttribute('role','status');
+  try{
+   const {data,error}=await db.from('lesson_homework_tests').select('title,subject,week_number,questions').eq('id',ref).maybeSingle();
+   if(!active()||revisions.get(target)!==rev)return;
+   if(error||!data||!Array.isArray(data.questions))throw Error();
+   target.replaceChildren();
+   const title=add(target,'h4',data.subject+' · '+data.title);title.tabIndex=-1;
+   add(target,'small',data.week_number+'. Hafta · '+data.questions.length+' soru · Yalnızca öğretmen');
+   if(batch?.length){
+    const a=batch[0];add(target,'p','Son teslim: '+date(a.ends_at));
+    const record=add(target,'details');add(record,'summary','Öğrenci teslimleri ('+batch.length+')');
+    const names=new Map(students.map(p=>[p.id,p.display_name]));
+    const roster=add(record,'ul');
+    batch.forEach(item=>add(roster,'li',(names.get(item.student_id)||'Öğrenci')+' · '+(item.done?'Teslim: '+date(item.done):item.cancelled?'Geri çekildi':'Teslim edilmedi')));
+   }
+   const list=add(target,'ol');
+   data.questions.forEach(q=>{
+    if(!q||typeof q.prompt!=='string')return;
+    const item=add(list,'li');add(item,'strong',q.prompt);
+    const options=add(item,'ul');const ix=q.correct_index;
+    (Array.isArray(q.options)?q.options:[]).forEach((o,k)=>{
+     const li=add(options,'li',String.fromCharCode(65+k)+') '+o+(k===ix?' ✓ Doğru cevap':''));
+     if(k===ix)li.className='hw-review-correct';
+    });
+    if(q.rationale)add(item,'small',q.rationale);
+   });
+   title.focus();
+  }catch{if(active()&&revisions.get(target)===rev){target.replaceChildren();add(target,'p','Test içeriği alınamadı.');button(target,'Tekrar dene',()=>viewTest(target,ref,batch),'alt')}}
+ }
+
  let tests=[],students=[],saving=false,pending=null;
  const recipients=()=>scope.value==='class'?students.filter(x=>String(x.student_code)!=='1001').map(x=>x.id):scope.value==='selection'?[...rosterWrap.querySelectorAll(':checked')].map(x=>x.value):[];
  scope.onchange=()=>{roster.hidden=scope.value!=='selection';update()};
- roster.onchange=update;test.onchange=update;
- function update(){save.disabled=saving||!test.value||!recipients().length}
+ roster.onchange=update;test.onchange=()=>{
+  form.hidden=true;resetPreview(bankPreview,'Seçtiğiniz testi açmak için İncele’ye dokunun.');update()
+ };
+ function update(){inspect.disabled=openForm.disabled=!test.value;save.disabled=saving||!test.value||!recipients().length}
  async function drawHistory(){
   try{
    const all=await rows(db,'teacher',id);if(!active())return;results.replaceChildren();
@@ -105,10 +167,12 @@ export function renderTeacherHomeworkBank(root,db,id,active){
    [...groups.values()].reverse().forEach(batch=>{
     const a=batch[0],others=batch.filter(x=>!x.cancelled);const row=add(results,'article');row.className='hw-assigned-row';const desc=add(row,'div');
     add(desc,'strong',a.subject+' · '+a.title);add(desc,'small',date(a.ends_at)+' · '+others.filter(x=>x.done).length+'/'+others.length+' teslim');
-    if(!others.length){add(row,'span','Geri çekildi');return}
-    const b=button(row,'Geri çek',()=>{if(!window.confirm('Bu ödev seçili öğrencilerin ekranından kaldırılsın mı?'))return;
+    const actions=add(row,'div');actions.className='hw-management-actions';
+    button(actions,'İncele',()=>viewTest(historyPreview,a.test_id,batch),'alt');
+    if(!others.length){add(actions,'span','Geri çekildi');return}
+    const b=button(actions,'Geri çek',()=>{if(!window.confirm('Bu ödev seçili öğrencilerin ekranından kaldırılsın mı?'))return;
      b.disabled=true;db.from('lesson_homework_assignments').update({cancelled:true}).eq('batch_id',a.batch_id).eq('teacher_id',id).then(r=>{
-      if(r.error){msg.textContent='Ödev geri çekilemedi.';b.disabled=false}else drawHistory();
+      if(r.error){historyStatus.textContent='Ödev geri çekilemedi.';b.disabled=false}else{historyStatus.textContent='Ödev geri çekildi.';resetPreview(historyPreview,'İncelemek için bir ödev seçin.');drawHistory();}
      })},'alt');
    });
   }catch{results.textContent='Gönderim kayıtları yüklenemedi.'}
@@ -144,5 +208,5 @@ export function renderTeacherHomeworkBank(root,db,id,active){
    update();
   }catch{if(active()){test.replaceChildren(new Option('Ödev testleri yüklenemedi',''));msg.textContent='Sayfayı yeniden açıp tekrar deneyin.'}}
  }
- load();drawHistory();
+ openTab(0);load();
 }

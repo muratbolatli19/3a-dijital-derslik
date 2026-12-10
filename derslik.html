@@ -174,6 +174,25 @@ body:has(#main:not(.hidden)) .wrap{max-width:1160px!important;margin:5px auto!im
 .hw-assigned-roster input{width:auto;margin:0}
 @container (max-width:520px){.hw-bank-form{grid-template-columns:1fr}}
 
+
+.hw-manage-tabs{display:flex;gap:8px;flex-wrap:wrap;padding-bottom:14px}
+.hw-manage-tabs [aria-selected=true]{background:#21654f;color:white;border-color:#174a3a;box-shadow:none}
+.hw-management-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+.hw-management-grid>div,.hw-management-preview{min-width:0}
+.hw-management-pick{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:7px;margin-bottom:12px}
+.hw-management-pick label{display:grid;gap:5px}.hw-management-pick select{width:100%;min-width:0}
+.hw-management-preview{padding:13px;border-radius:14px;border:1px solid #cde1d8;background:#f2f9f5;overflow-wrap:anywhere}
+.hw-management-preview :is(h4,p){margin:0 0 8px}
+.hw-management-preview ol{padding-left:21px;margin:10px 0}
+.hw-management-preview ol>li{padding:8px 0;border-top:1px solid #d5e9df}
+.hw-management-preview ul{list-style:none;padding:4px 0;margin:0}
+.hw-management-preview small{display:block;color:#426258}
+.hw-review-correct{color:#14563e;font-weight:800}
+.hw-management-actions{display:flex;gap:6px;flex:0 1 auto!important;min-width:0!important;flex-wrap:wrap}
+.hw-demo-history{margin-top:16px;border:1px solid #cde1d8;border-radius:12px;padding:10px}
+.hw-demo-history>summary{font-weight:800;cursor:pointer}
+@container (min-width:670px){.hw-management-grid{grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr)}}
+
 .hw-shell{background:#fbfcff;color:#1c2e54;container-type:inline-size}
 .hw-overview{padding:0 0 13px;border-bottom:1px solid #e4e9f7;margin-bottom:15px}
 .hw-overview h3{margin:0 0 4px;color:#243371;font-size:clamp(20px,3vw,26px)}
@@ -421,7 +440,7 @@ function enhanceTeacherSections(root){
  root.dataset.sectionsEnhanced='true';
 }
 
-import {renderAssignedHomework,renderTeacherHomeworkBank} from './lesson-homework.js?v=1';
+import {renderAssignedHomework,renderTeacherHomeworkBank} from './lesson-homework.js?v=2';
 import { renderManagedHomework, renderHomeworkHome } from './homework-demo-teacher.js?v=20261211-teslim-2';
 const canSeeHomeworkPilot=(role,p)=>p?.active===true&&p.role===role&&(role==='teacher'||(role==='student'&&String(p.student_code)==='1001'&&p.display_name==='Demo Öğrenci'));
 async function renderHomeworkPilot(page,role){
@@ -447,8 +466,8 @@ function setupDashboardNavigation(role){
  const groups=role==='teacher'?
  [{title:'🏠 Genel Bakış',indices:[4,0]},{title:'👥 Öğrenciler ve Profiller',indices:[8]},{title:'📅 Haftalık Planlar',indices:[5]},{title:'✏️ Öğrenme Çıktısı Ekle',indices:[6]},{title:'📚 Ders ve Video Yönetimi',indices:[7]},{title:'🎮 Oyun Yönetimi',indices:[1]},{title:'📖 Okuma Anlama',indices:[10]},{title:'📝 Online Testler',indices:[2,3]},{title:'📊 Gelişim Raporları',indices:[9]}]:
  [{title:'🚀 Benim Profilim',indices:[4]},{title:'📚 Haftalık Derslerim',indices:[5,6,7]},{title:'📖 Okuma Anlama',indices:[0]},{title:'📝 Online Testler ve PDF’ler',indices:[1]},{title:'🎮 Online Oyunlar',indices:[2]},{title:'🏆 Yıldız Ligi',indices:[3]}];
- if(role==='teacher')groups.push({title:'📝 Ödev Testleri',indices:[],bank:true});
- groups.push({title:role==='teacher'?'📝 Demo Ödev Takibi':'📝 Ödevlerim',indices:[],pilot:true});
+ if(role==='teacher')groups.push({title:'📝 Ödev Yönetimi',indices:[],bank:true});
+ else groups.push({title:'📝 Ödevlerim',indices:[],pilot:true});
  const pages=[];
  for(let i=0;i<groups.length;i++){
   const g=groups[i],page=document.createElement('section');page.className='dashboard-page';page.setAttribute('aria-label',g.title);
@@ -457,7 +476,7 @@ function setupDashboardNavigation(role){
   content.append(page);pages.push(page);
   const btn=document.createElement('button');btn.type='button';btn.textContent=g.title;
   if(g.pilot){btn.hidden=!canSeeHomeworkPilot(role,profile);btn.dataset.homeworkPilot='true';page.dataset.homeworkPilotPage='true'}
-  btn.onclick=()=>{if(g.bank&&me?.id&&profile?.role==='teacher'){const owner=me.id;renderTeacherHomeworkBank(page,db,owner,()=>me?.id===owner&&profile?.role==='teacher'&&page.isConnected)}if(g.pilot){if(!canSeeHomeworkPilot(role,profile))return;renderHomeworkPilot(page,role).catch(()=>{page.textContent='Ödev yüklenemedi. Menüye tekrar dokun.'})}pages.forEach((p,k)=>p.classList.toggle('active',k===i));Array.from(menu.querySelectorAll('button')).forEach((b,k)=>{b.classList.toggle('active',k===i);b.setAttribute('aria-current',k===i?'page':'false')});layout.classList.remove('menu-open');toggle.setAttribute('aria-expanded','false');if(role==='student'&&root.dataset.navigationReady&&(i===0||i===5))refreshStudentAwards(i===5);if(role==='teacher'&&(/Okuma Anlama|Gelişim Raporları/.test(g.title)))refreshReadingTeacherResults().catch(e=>{for(const id of ['readingTeacherResults','readingReportResults'])if($(id))$(id).textContent=e.message});};menu.append(btn);
+  btn.onclick=()=>{if(g.bank&&me?.id&&profile?.role==='teacher'){const owner=me.id;renderTeacherHomeworkBank(page,db,owner,()=>me?.id===owner&&profile?.role==='teacher'&&page.isConnected,mount=>renderHomeworkPilot(mount,'teacher'))}if(g.pilot){if(!canSeeHomeworkPilot(role,profile))return;renderHomeworkPilot(page,role).catch(()=>{page.textContent='Ödev yüklenemedi. Menüye tekrar dokun.'})}pages.forEach((p,k)=>p.classList.toggle('active',k===i));Array.from(menu.querySelectorAll('button')).forEach((b,k)=>{b.classList.toggle('active',k===i);b.setAttribute('aria-current',k===i?'page':'false')});layout.classList.remove('menu-open');toggle.setAttribute('aria-expanded','false');if(role==='student'&&root.dataset.navigationReady&&(i===0||i===5))refreshStudentAwards(i===5);if(role==='teacher'&&(/Okuma Anlama|Gelişim Raporları/.test(g.title)))refreshReadingTeacherResults().catch(e=>{for(const id of ['readingTeacherResults','readingReportResults'])if($(id))$(id).textContent=e.message});};menu.append(btn);
   if(i===0)btn.click();
  }
  root.append(toggle,layout);layout.append(menu,content);root.dataset.navigationReady='true';
