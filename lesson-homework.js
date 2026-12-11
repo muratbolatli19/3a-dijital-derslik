@@ -103,7 +103,7 @@ export function renderTeacherHomeworkBank(root,db,id,active,renderDemo){
  const form=add(controls,'form');form.id='hw-give-form';form.className='hw-bank-form';form.hidden=true;
   const scope=field(form,'Kime gönderilecek?','select');scope.required=true;
  const chooseRecipient=new Option('Alıcı seçin','',true,true);chooseRecipient.disabled=true;
- scope.replaceChildren(chooseRecipient,new Option('3/A’nın tamamı (Demo dâhil)','class'),new Option('Öğrenci seç','selection'));
+ scope.replaceChildren(chooseRecipient,new Option('3/A Sınıfı','class'),new Option('Öğrenci seç','selection'));
  const roster=add(form,'fieldset');roster.hidden=true;add(roster,'legend','Öğrencileri seçin');
  const rosterWrap=add(roster,'div');rosterWrap.className='hw-assigned-roster';
  const recipientCount=add(form,'small');recipientCount.setAttribute('role','status');recipientCount.style.gridColumn='1 / -1';recipientCount.hidden=true;
@@ -181,7 +181,7 @@ export function renderTeacherHomeworkBank(root,db,id,active,renderDemo){
   e.preventDefault();if(saving||!active())return;
   const ids=recipients(),t=tests.find(x=>x.id===test.value),begin=toDate(start.value),finish=toDate(end.value);
   if(!t||!ids.length||!Number.isFinite(begin)||!Number.isFinite(finish)||finish<=Math.max(begin,Date.now())){msg.textContent='Testi, alıcıyı ve geçerli tarih aralığını seçin.';return}
-  const target=scope.value==='class'?'3/A’nın tamamına (Demo dâhil, '+ids.length+' alıcı)':ids.length+' seçili öğrenciye';
+  const target=scope.value==='class'?'3/A Sınıfına ('+ids.length+' alıcı)':ids.length+' seçili öğrenciye';
   if(!window.confirm(t.subject+' · '+t.title+' — '+target+' gönderilsin mi?'))return;
   saving=true;update();msg.textContent='Gönderiliyor…';
   const note=notes.value.trim(),key=JSON.stringify([t.id,ids,begin,finish,note]);
