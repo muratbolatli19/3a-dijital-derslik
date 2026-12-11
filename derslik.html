@@ -467,7 +467,7 @@ function setupDashboardNavigation(role){
  [{title:'🏠 Genel Bakış',indices:[4,0]},{title:'👥 Öğrenciler ve Profiller',indices:[8]},{title:'📅 Haftalık Planlar',indices:[5]},{title:'✏️ Öğrenme Çıktısı Ekle',indices:[6]},{title:'📚 Ders ve Video Yönetimi',indices:[7]},{title:'🎮 Oyun Yönetimi',indices:[1]},{title:'📖 Okuma Anlama',indices:[10]},{title:'📝 Online Testler',indices:[2,3]},{title:'📊 Gelişim Raporları',indices:[9]}]:
  [{title:'🚀 Benim Profilim',indices:[4]},{title:'📚 Haftalık Derslerim',indices:[5,6,7]},{title:'📖 Okuma Anlama',indices:[0]},{title:'📝 Online Testler ve PDF’ler',indices:[1]},{title:'🎮 Online Oyunlar',indices:[2]},{title:'🏆 Yıldız Ligi',indices:[3]}];
  if(role==='teacher')groups.push({title:'📝 Ödev Yönetimi',indices:[],bank:true});
- else groups.push({title:'📝 Ödevlerim',indices:[],pilot:true});
+ else groups.push({title:'📝 Ödevlerim',indices:[],pilot:true},{title:'📈 Gelişim Demosu',indices:[],growthDemo:true});
  const pages=[];
  for(let i=0;i<groups.length;i++){
   const g=groups[i],page=document.createElement('section');page.className='dashboard-page';page.setAttribute('aria-label',g.title);
@@ -476,7 +476,16 @@ function setupDashboardNavigation(role){
   content.append(page);pages.push(page);
   const btn=document.createElement('button');btn.type='button';btn.textContent=g.title;
   if(g.pilot){btn.hidden=!canSeeHomeworkPilot(role,profile);btn.dataset.homeworkPilot='true';page.dataset.homeworkPilotPage='true'}
-  btn.onclick=()=>{if(g.bank&&me?.id&&profile?.role==='teacher'){const owner=me.id;renderTeacherHomeworkBank(page,db,owner,()=>me?.id===owner&&profile?.role==='teacher'&&page.isConnected,mount=>renderHomeworkPilot(mount,'teacher'))}if(g.pilot){if(!canSeeHomeworkPilot(role,profile))return;renderHomeworkPilot(page,role).catch(()=>{page.textContent='Ödev yüklenemedi. Menüye tekrar dokun.'})}pages.forEach((p,k)=>p.classList.toggle('active',k===i));Array.from(menu.querySelectorAll('button')).forEach((b,k)=>{b.classList.toggle('active',k===i);b.setAttribute('aria-current',k===i?'page':'false')});layout.classList.remove('menu-open');toggle.setAttribute('aria-expanded','false');if(role==='student'&&root.dataset.navigationReady&&(i===0||i===5))refreshStudentAwards(i===5);if(role==='teacher'&&(/Okuma Anlama|Gelişim Raporları/.test(g.title)))refreshReadingTeacherResults().catch(e=>{for(const id of ['readingTeacherResults','readingReportResults'])if($(id))$(id).textContent=e.message});};menu.append(btn);
+  if(g.growthDemo){btn.hidden=!canSeeHomeworkPilot('student',profile);btn.dataset.growthDemo='true';page.dataset.growthDemoPage='true'}
+  btn.onclick=()=>{if(g.growthDemo){
+   if(!me?.id||!canSeeHomeworkPilot('student',profile))return;
+   if(!page.firstChild){
+    const panel=document.createElement('iframe');panel.title='Öğrenme ve Gelişim · Demo';panel.setAttribute('sandbox','allow-scripts');
+    panel.style.cssText='display:block;width:100%;height:900px;border:0;border-radius:16px;background:#f0f4fb';
+    panel.src='./gelisim-deneme.html?v=20261211';
+    page.append(panel);
+   }
+  }if(g.bank&&me?.id&&profile?.role==='teacher'){const owner=me.id;renderTeacherHomeworkBank(page,db,owner,()=>me?.id===owner&&profile?.role==='teacher'&&page.isConnected,mount=>renderHomeworkPilot(mount,'teacher'))}if(g.pilot){if(!canSeeHomeworkPilot(role,profile))return;renderHomeworkPilot(page,role).catch(()=>{page.textContent='Ödev yüklenemedi. Menüye tekrar dokun.'})}pages.forEach((p,k)=>p.classList.toggle('active',k===i));Array.from(menu.querySelectorAll('button')).forEach((b,k)=>{b.classList.toggle('active',k===i);b.setAttribute('aria-current',k===i?'page':'false')});layout.classList.remove('menu-open');toggle.setAttribute('aria-expanded','false');if(role==='student'&&root.dataset.navigationReady&&(i===0||i===5))refreshStudentAwards(i===5);if(role==='teacher'&&(/Okuma Anlama|Gelişim Raporları/.test(g.title)))refreshReadingTeacherResults().catch(e=>{for(const id of ['readingTeacherResults','readingReportResults'])if($(id))$(id).textContent=e.message});};menu.append(btn);
   if(i===0)btn.click();
  }
  root.append(toggle,layout);layout.append(menu,content);root.dataset.navigationReady='true';
@@ -537,13 +546,18 @@ if($('openStudentPreview'))$('openStudentPreview').onclick=async()=>{
 };
 $('previewStudentSelect').onchange=()=>showStudentPreview($('previewStudentSelect').value);
 $('closeStudentPreview').onclick=()=>{$('teacherStudentPreview').classList.add('hidden');$('teacher').classList.remove('hidden')};
-async function refresh(){if(passwordRecoveryMode)return;const {data:{user}}=await db.auth.getUser();me=user;$('landingLesson')?.classList.toggle('hidden',!!user);if(!me){$('auth').classList.remove('hidden');$('main').classList.add('hidden');return}
+async function refresh(){if(passwordRecoveryMode)return;const {data:{user}}=await db.auth.getUser();me=user;$('landingLesson')?.classList.toggle('hidden',!!user);if(!me){$('student').querySelector('[data-growth-demo-page]')?.replaceChildren();$('auth').classList.remove('hidden');$('main').classList.add('hidden');return}
 $('auth').classList.add('hidden');$('main').classList.remove('hidden');
 const {data:p,error}=await db.from('profiles').select('role,display_name,active,student_code').eq('id',me.id).maybeSingle();
 profile=p;if(error||!p||!p.active){$('greeting').textContent='Hesap doğrulama bekliyor';$('role').textContent='E-posta hesabınız oluşturuldu. Öğretmen yetkisi güvenli yönetim ekranından atanmalıdır.';$('teacher').classList.add('hidden');$('student').classList.add('hidden');return}
 $('greeting').textContent='Hoş geldiniz, '+p.display_name;if(p.role==='student'){const holder=rocketAvatar(p.display_name,true);$('greeting').prepend(holder);const signed=await db.storage.from('student-avatars-private').createSignedUrl(me.id+'/profile.webp',300);if(signed.data?.signedUrl){const img=document.createElement('img');img.src=signed.data.signedUrl;img.alt='Profil fotoğrafım';img.style.cssText='width:84px;height:84px;border-radius:50%;object-fit:cover';holder.replaceChildren(img)}}$('role').textContent=p.role==='teacher'?'Öğretmen paneli':'Öğrenci dersliği';
 $('teacher').classList.toggle('hidden',p.role!=='teacher');$('student').classList.toggle('hidden',p.role!=='student');
 setupDashboardNavigation(p.role==='teacher'?'teacher':'student');
+const growthButton=$('student').querySelector('[data-growth-demo]');
+if(growthButton){
+ const show=canSeeHomeworkPilot('student',p);growthButton.hidden=!show;
+ if(!show){if(growthButton.classList.contains('active'))$('student').querySelector('.dashboard-sidebar button')?.click();$('student').querySelector('[data-growth-demo-page]')?.replaceChildren();}
+}
 const studentPilot=$('student').querySelector('[data-homework-pilot]');if(studentPilot&&!canSeeHomeworkPilot('student',p)){if(studentPilot.classList.contains('active'))$('student').querySelector('.dashboard-sidebar button')?.click();studentPilot.hidden=true;$('student').querySelector('[data-homework-pilot-page]')?.replaceChildren()}else if(studentPilot) studentPilot.hidden=false;
 const homePage=$('student').querySelector('[data-homework-profile-page]');
 homePage?.querySelector('[data-homework-home-root]')?.remove();

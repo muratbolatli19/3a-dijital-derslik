@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>3/A Dijital Derslik · Gelişim Demosu</title>
+<style>
+:root{--bg:#f0f4fb;--ink:#172949;--muted:#516581;--line:#d9e3ee;--blue:#2248ae;--white:#fff;--mint:#e6f8ef;--warn:#fff0d2}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif}main{max-width:1050px;margin:auto;padding:26px 19px 50px}.hero{background:radial-gradient(ellipse at 95% 0,#325aa0 0,transparent 46%),#142c54;color:white;border-radius:24px;padding:24px 30px;position:relative}.eyebrow{text-transform:uppercase;letter-spacing:.12em;font-size:12px;font-weight:750;color:#afdcff}.hero h1{margin:6px 0;font-size:clamp(24px,4.7vw,38px);line-height:1.18}.hero p{margin:7px 0 2px;color:#dfebff}.demo{display:inline-block;background:#ffe4a2;color:#563500;border-radius:99px;padding:3px 11px;font-size:12px;font-weight:750}nav{display:flex;gap:8px;flex-wrap:wrap;padding:14px 0}button,select{font:inherit}button{cursor:pointer;min-height:44px;padding:8px 13px;border:1px solid var(--line);border-radius:10px;background:white;color:var(--ink);font-weight:650}button:hover{border-color:#6285cf}button:focus-visible,select:focus-visible{outline:3px solid #dc8a10;outline-offset:3px}nav button[aria-pressed=true],.primary{background:var(--blue);color:white;border-color:var(--blue)}button:disabled{cursor:default;opacity:.58}.grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:16px}.card{background:white;padding:20px;border:1px solid var(--line);border-radius:18px;box-shadow:0 6px 20px #16396f0a}.card h2,.card h3{margin:0 0 8px;line-height:1.24}.card p{margin:7px 0 13px}.over{font-size:12px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--blue)}.quiet{color:var(--muted)}.choices{display:grid;gap:7px}.choices button{text-align:left}.question{font-size:19px;font-weight:760}.message{padding:12px;border-radius:10px;background:var(--warn);margin:12px 0}.ok{background:var(--mint)}.pill{font-size:13px;display:inline-block;padding:3px 9px;border-radius:20px;background:#e9f0fc;color:#22437a;font-weight:700}.mini{border-bottom:1px solid var(--line);padding:10px 0;display:flex;gap:8px;align-items:center;justify-content:space-between}.mini:last-child{border:0}.meter{height:9px;background:#eaf0f7;border-radius:6px;overflow:hidden;margin:4px 0 10px}.meter span{height:100%;display:block;background:#4876d5}.stack{display:grid;gap:9px;text-align:left}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.section{margin-top:16px}.barbtn{width:100%;text-align:left}.select{min-height:44px;border-radius:9px;border:1px solid var(--line);padding:0 9px;background:white;color:var(--ink)}footer{padding:16px 2px;color:var(--muted);font-size:13px}@media(max-width:680px){.grid{grid-template-columns:1fr}.hero{padding:20px}.card{padding:16px}nav button{flex:1 1 130px}main{padding:15px 12px}}
+</style>
+<main>
+<header class="hero"><div class="eyebrow">3/A · Dijital Derslik</div><h1>Öğrenme ve Gelişim</h1><p>Yanlışın nedenini anla, yeniden dene, gelişimini gör.</p><span class="demo">DEMO · 12. HAFTA · ÖRNEK VERİLER</span></header>
+<nav aria-label="Demo görünümleri"><button data-view="student">Öğrenci</button><button data-view="teacher">Öğretmen</button><button data-view="parent">Veli</button></nav>
+<section id="view" aria-label="Seçilen demo görünümü"></section>
+<footer>Bu demo gerçek öğrenci verisi kullanmaz, Yıldız Ligi’ni değiştirmez, veliye mesaj göndermez.</footer>
+</main>
+<script>
+'use strict';
+const KEY='derslik_gelisim_demo_v1';
+const defaultState=()=>({answer:null,retries:[]});
+let state=defaultState(), view='student', focusSkill='time', subject='Tümü', storage=true;
+try {
+ const saved=JSON.parse(localStorage.getItem(KEY)||'null');
+ if(saved && (saved.answer===null || [0,1,2].includes(saved.answer)) && Array.isArray(saved.retries) && saved.retries.length<=2 && saved.retries.every(x=>[0,1,2].includes(x))) state=saved;
+} catch {storage=false}
+if(window.parent!==window)storage=true;
+function save(){if(window.parent!==window)return;try{localStorage.setItem(KEY,JSON.stringify(state))}catch{storage=false}}
+const practice=[
+ {text:'“Hava soğuduğu için Ece montunu giydi.” Ece’nin montunu giymesinin nedeni nedir?',options:['Dışarı çıkmayı istemesi','Havanın soğuması','Montunun yeni olması'],correct:1,tip:'“Hava soğuduğu için” bölümü, Ece’nin ne sebeple mont giydiğini anlatır.'},
+ {text:'Hangi cümle amaç değil, sebep bildirir?',options:['Parkta oynamak için dışarı çıktı.','Kitap almak için kütüphaneye gitti.','Yağmur yağdığı için maç iptal edildi.'],correct:2,tip:'Yağmur zaten yağdı. Bu olay, maçın iptal edilmesine sebep oldu.'}
+];
+const sample={
+ text:'“Deniz, çiçekleri sulamak için bahçeye çıktı.” Altı çizili ifade neyi bildirir?',
+ options:['Bahçeye çıkışın sebebini','Bahçeye çıkışın amacını','Bahçeye çıkışın zamanını'],
+ correct:1,tip:'“Çiçekleri sulamak” Deniz’in yapmak istediği şeydir, yani amaçtır. “Çiçekler solduğu için bahçeye çıktı.” deseydik solma, gerçekleşmiş bir sebep olurdu.'
+};
+const skills=[
+ {id:'time',subject:'Matematik',label:'Geçen süreyi bulma',wrong:9,total:15,example:'Film 14.35’te başlayıp 15.10’da bitti. Kaç dakika sürdü?',confusion:'Örnek yanıtlarda 14.35’ten 15.00’a kalan 25 dakika atlanmış.',fix:'15.00’a kadar 25, sonra 10 dakika. Zaman çizgisinde 25 + 10’u gösterin.'},
+ {id:'cause',subject:'Türkçe',label:'Sebep ile amacı ayırt etme',wrong:7,total:15,example:'“Deniz, çiçekleri sulamak için bahçeye çıktı.” İfade neyi bildirir?',confusion:'“İçin” sözcüğü görüldüğünde her cümle sebep sanılmış.',fix:'“Neden oldu?” ve “Ne yapmak istedi?” sorularını ikili örnekle karşılaştırın.'},
+ {id:'matter',subject:'Fen Bilimleri',label:'Sıvının kabın şeklini alması',wrong:5,total:14,example:'Bardaktan şişeye aktarılan suyun şekli ve miktarı nasıl değişir?',confusion:'Kap değişince su miktarının da değişeceği düşünülmüş.',fix:'Aynı suyu iki farklı kaba aktararak şekil ile miktarı ayrı ayrı gözlemleyin.'},
+ {id:'traffic',subject:'Hayat Bilgisi',label:'Güvenli geçişi seçme',wrong:2,total:13,example:'Karşıya geçerken yaya ışığı kırmızıysa önce ne yaparsın?',confusion:'Araç görünmüyorsa kırmızıda geçmenin güvenli olduğu düşünülmüş.',fix:'Yaya ışığı yeşile dönünce bile araçların durduğunu kontrol etmeyi hatırlatın.'}
+];
+const viewEl=document.querySelector('#view');
+function options(q,action){
+ return '<div class="choices">'+q.options.map((o,i)=>'<button data-action="'+action+'" data-value="'+i+'">'+['A','B','C'][i]+'. '+o+'</button>').join('')+'</div>'
+}
+function student(){
+ const needs=state.answer!==null&&state.answer!==sample.correct;
+ const num=state.retries.length, done=num===2, score=state.retries.filter((x,i)=>x===practice[i].correct).length;
+ let html='<div class="over">Öğrenci ekranı · Türkçe</div><h2>Yanlışlarımdan Öğreniyorum</h2>';
+ if(state.answer===null){html+='<p>Bir soruyu çöz. Sonraki adımın cevabına göre değişir.</p><p class="question">“Deniz, <u>çiçekleri sulamak için</u> bahçeye çıktı.” Altı çizili ifade neyi bildirir?</p>'+options(sample,'answer')+'<p class="quiet">Demo için A seçeneğini denersen açıklama ve tekrar akışını görebilirsin.</p>'}
+ else {
+ html+='<div class="message '+(needs?'':'ok')+'"><strong>'+(needs?'Birlikte bakalım.':'Doğru cevap, tebrikler!')+'</strong><br>'+sample.tip+'</div>';
+ if(needs&&!done){
+  const q=practice[num];
+  if(num===1){html+='<div class="message '+(state.retries[0]===practice[0].correct?'ok':'')+'">1. soru: '+practice[0].tip+'</div>';}
+  html+='<span class="pill">Puansız tekrar · '+(num+1)+'/2</span><p class="question">'+q.text+'</p>'+options(q,'practice');
+ } else if(needs){
+  html+='<div class="message '+(score===2?'ok':'')+'"><strong>Tekrar tamamlandı · '+score+'/2 doğru</strong><br>'+practice[1].tip+'<br>'+(score===2?'İki yeni soruyu da doğru çözdün.':'Açıklamaları inceleyip yeniden deneyebilirsin.')+'</div><button class="primary" data-action="retry">Tekrar sorularını yeniden çöz</button>';
+ } else html+='<p>Bu beceri için ek tekrar gerekmiyor.</p>';
+ html+=' <button data-action="reset">Örnek soruyu yeniden dene</button>';
+ }
+ return '<div class="grid"><article class="card">'+html+'</article><aside class="card"><div class="over">Kendi gelişimim</div><h3>Örnek hafta özeti</h3><div class="mini">Geçen haftaki Türkçe çalışması <strong>6/10</strong></div><div class="mini">Bu haftaki Türkçe çalışması <strong>8/10</strong></div><p class="quiet">Aynı beceriyi ölçen iki örnek çalışmanın sonuçları. Sınıf sırası gösterilmez.</p><p><strong>Sonraki adım:</strong> '+(done?(score===2?'Türkçe tekrarı tamamlandı. Matematik çalışmasına geçebilirsin.':'Türkçe açıklamasına bir daha bakabilirsin.'):(needs?'Yukarıdaki kısa tekrarı bitir.':'Örnek soruyla başla.'))+'</p></aside></div>'
+}
+function teacher(){
+ const list=skills.filter(s=>subject==='Tümü'||s.subject===subject).sort((a,b)=>b.wrong/b.total-a.wrong/a.total).slice(0,3);
+ const s=list.find(s=>s.id===focusSkill)||list[0];
+ return '<div class="grid"><article class="card"><div class="over">Öğretmen ekranı</div><h2>Sınıf Nerede Takıldı?</h2><div class="row"><label for="subject">Ders</label><select id="subject" class="select">'+['Tümü',...skills.map(x=>x.subject)].map(n=>'<option'+(subject===n?' selected':'')+'>'+n+'</option>').join('')+'</select></div><p class="quiet">Bu örnekte yalnızca yanıt verenler hesaba katılır; girmeyenler yanlış sayılmaz.</p><div class="stack">'+list.map(x=>'<button class="barbtn" data-action="skill" data-value="'+x.id+'" aria-pressed="'+(x.id===s.id)+'">'+x.label+'<br><span class="quiet">'+x.subject+' · '+x.wrong+'/'+x.total+' yanlış (%'+Math.round(x.wrong/x.total*100)+')</span><div class="meter" aria-hidden="true"><span style="width:'+Math.round(x.wrong/x.total*100)+'%"></span></div></button>').join('')+'</div></article><aside class="card"><div class="over">Soru ayrıntısı · '+s.subject+'</div><h3>'+s.label+'</h3><p><strong>Örnek soru:</strong> '+s.example+'</p><p><strong>Karışan nokta:</strong> '+s.confusion+'</p><div class="message ok"><strong>Sonraki ders için öneri</strong><br>'+s.fix+'</div></aside></div>'
+}
+function parent(){
+ const needed=state.answer!==null&&state.answer!==sample.correct, complete=state.retries.length===2, fixed=complete&&state.retries.every((x,i)=>x===practice[i].correct);
+ const rows=[['Türkçe · Sebep–Sonuç testi','Tamamlandı'],['Fen · Maddenin Hâlleri','Tamamlandı'],['Matematik · Olayların Oluş Süreleri','Başladı, bitirmedi'],['Hayat Bilgisi · Güvenli Geçiş','Henüz başlamadı']];
+ if(needed)rows.push(['Türkçe · Puansız tekrar',complete?'Tamamlandı':'Başladı, bitirmedi']);
+ const pending=rows.filter(r=>r[1]!=='Tamamlandı');
+ return '<div class="grid"><article class="card"><div class="over">Veli görünümü · Demo Öğrenci</div><h2>Bu Hafta Neler Yaptı?</h2><p><strong>'+rows.filter(r=>r[1]==='Tamamlandı').length+' tamamlandı</strong> · '+pending.length+' açık çalışma</p><div class="mini"><strong>Tamamlananlar</strong></div>'+rows.filter(r=>r[1]==='Tamamlandı').map(r=>'<div class="mini">'+r[0]+' <span class="pill">'+r[1]+'</span></div>').join('')+'<div class="mini"><strong>Devam eden ve başlanmayanlar</strong></div>'+pending.map(r=>'<div class="mini">'+r[0]+' <span class="pill">'+r[1]+'</span></div>').join('')+'</article><aside class="card"><div class="over">Haftalık gelişim</div><h3>Türkçe: 6/10 → 8/10</h3><p class="quiet">Geçen haftadan bu haftaya örnek ilerleme. Başka öğrenci bilgisi veya sınıf sıralaması gösterilmez.</p><div class="message ok"><strong>Evde küçük destek</strong><br>'+(needed&&!fixed?'“Neden oldu?” ve “Ne yapmak istedi?” sorularını günlük iki örnekte karşılaştırın.':'Film ya da oyun başlangıç ve bitiş saatini birlikte not edip aradaki süreyi bulun.')+'</div></aside></div>'
+}
+function render(){document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));viewEl.innerHTML=({student,teacher,parent})[view]();if(!storage&&window.parent===window){const p=document.createElement('p');p.className='quiet';p.textContent='Tarayıcı depolaması kapalı: seçimler yalnız bu oturumda tutulur.';viewEl.append(p)}}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.view){view=b.dataset.view;render();return}
+ const action=b.dataset.action;if(!action)return;
+ const value=Number(b.dataset.value);
+ if(action==='answer'&&state.answer===null)state.answer=value;
+ if(action==='practice'&&state.answer!==null&&state.answer!==sample.correct&&state.retries.length<2)state.retries.push(value);
+ if(action==='retry')state.retries=[];
+ if(action==='reset')state=defaultState();
+ if(action==='skill')focusSkill=b.dataset.value;
+ save();render();
+ const next=viewEl.querySelector(view==='teacher'?'aside h3':'.question,.message');if(next){next.tabIndex=-1;next.focus({preventScroll:true})}
+});
+document.addEventListener('change',e=>{if(e.target.id==='subject'){subject=e.target.value;render();document.querySelector('#subject')?.focus()}});
+render();
+</script></html>
