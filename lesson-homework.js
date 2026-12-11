@@ -118,6 +118,7 @@ export function renderTeacherHomeworkBank(root,db,id,active,renderDemo){
  const sent=add(historyGrid,'div');add(sent,'h4','Gönderilen ödevler');const results=add(sent,'div');const historyStatus=add(sent,'p');historyStatus.setAttribute('role','status');
  const historyPreview=add(historyGrid,'aside');historyPreview.className='hw-management-preview';historyPreview.setAttribute('aria-label','Gönderilen ödevin içeriği');add(historyPreview,'p','İncele ile soruları, Sonuçlar ile öğrenci teslimlerini görün.');
  const revisions=new WeakMap();
+ let resultDetailSequence=0;
  function resetPreview(target,message){revisions.set(target,{});target.replaceChildren();add(target,'p',message)}
  async function viewTest(target,ref,batch=null){
   if(!ref||!active())return;
@@ -177,18 +178,72 @@ export function renderTeacherHomeworkBank(root,db,id,active,renderDemo){
    list.removeAttribute('role');
    add(list,'p',sent+' alıcı · '+delivered.length+' teslim etti · '+awaiting.length+' teslim etmedi');
    button(list,'Yenile',()=>viewResults(batch),'alt');
+   let opened=null;
+   function inspectStudent(row,item,name){
+    const head=add(row,'div');head.className='hw-result-student';row.prepend(head);
+    add(head,'strong',name);
+    const detailId='hw-result-detail-'+(++resultDetailSequence);
+    const toggle=button(head,'İncele',()=>{void open()},'alt');
+    toggle.setAttribute('aria-label',name+' · İncele');
+    toggle.setAttribute('aria-controls',detailId);
+    toggle.setAttribute('aria-expanded','false');
+    const detail=add(row,'div');detail.id=detailId;detail.className='hw-result-detail';detail.hidden=true;
+    let ready=false,loading=false;
+    const close=()=>{toggle.setAttribute('aria-expanded','false');detail.hidden=true};
+    async function open(){
+     if(!current())return;
+     if(!detail.hidden){close();opened=null;return}
+     opened?.();opened=close;detail.hidden=false;toggle.setAttribute('aria-expanded','true');
+     if(ready||loading)return;
+     loading=true;detail.replaceChildren();add(detail,'p','Yanlış cevaplar yükleniyor…').setAttribute('role','status');
+     try{
+      const {data,error}=await db.from('lesson_homework_assignments')
+       .select('lesson_homework_submissions(answers,completed_at,correct_count)')
+       .eq('id',item.id).eq('teacher_id',id).eq('student_id',item.student_id).eq('test_id',a.test_id).maybeSingle();
+      if(!current())return;
+      if(error)throw error;
+      const relation=data?.lesson_homework_submissions;
+      const submission=Array.isArray(relation)?relation[0]:relation;
+      const questions=meta?.data?.questions,answers=submission?.answers;
+      detail.replaceChildren();
+      const validOption=(q,index)=>Number.isInteger(index)&&index>=0&&Array.isArray(q?.options)&&typeof q.options[index]==='string';
+      if(!submission?.completed_at||!Array.isArray(answers)||!total||answers.length!==total
+       ||questions.some((q,i)=>typeof q?.prompt!=='string'||!validOption(q,q.correct_index)||!validOption(q,answers[i]))
+       ||questions.filter((q,i)=>q.correct_index===answers[i]).length!==submission.correct_count){
+        add(detail,'p','Bu teslimin soru bazında cevapları doğrulanamadı.');ready=true;return;
+      }
+      const wrong=questions.map((q,i)=>({q,i})).filter(({q,i})=>q.correct_index!==answers[i]);
+      if(!wrong.length){add(detail,'p','Yanlış cevap yok.');ready=true;return}
+      add(detail,'h5','Yanlış cevaplar ('+wrong.length+')');
+      const mistakes=add(detail,'ol');mistakes.className='hw-wrong-questions';
+      const option=(q,i)=>String.fromCharCode(65+i)+') '+q.options[i];
+      for(const {q,i} of wrong){
+       const mistake=add(mistakes,'li');mistake.value=i+1;
+       add(mistake,'strong',q.prompt);
+       add(mistake,'span','İşaretlediği: '+option(q,answers[i]));
+       add(mistake,'span','Doğru cevap: '+option(q,q.correct_index));
+       if(q.rationale)add(mistake,'small',q.rationale);
+      }
+      ready=true;
+     }catch{
+      if(current()){detail.textContent='Cevaplar yüklenemedi. İncele’yi kapatıp yeniden açın.'}
+     }finally{loading=false}
+    }
+   }
    function showGroup(title,group,deliveredGroup){
     add(list,'h5',title+' ('+group.length+')');
     if(!group.length){add(list,'small','Öğrenci yok.');return}
     const names=add(list,'ul');names.className='hw-results-list';
     group.slice().sort((x,y)=>(known.get(x.student_id)||'').localeCompare(known.get(y.student_id)||'','tr')).forEach(item=>{
      const row=add(names,'li');
-     add(row,'strong',known.get(item.student_id)||'Öğrenci adı alınamadı');
-     if(deliveredGroup){
+     const name=known.get(item.student_id)||'Öğrenci adı alınamadı';
+     if(!deliveredGroup){add(row,'strong',name);return}
+     {
       const correct=Number.isInteger(item.correct)&&item.correct>=0?item.correct:null;
       const wrong=correct!==null&&total>0&&correct<=total?total-correct:null;
       add(row,'span',correct===null?'Sonuç kaydı yok':correct+' doğru · '+(wrong===null?'yanlış sayısı doğrulanamadı':wrong+' yanlış'));
       add(row,'small','Teslim: '+date(item.done)+(item.cancelled?' · Ödev geri çekildi':''));
+      inspectStudent(row,item,name);
      }
     });
    }
