@@ -107,7 +107,7 @@ body:has(#main:not(.hidden)) .wrap{max-width:1160px!important;margin:5px auto!im
 #student .personal-badge span{font-size:25px!important}
 #student .personal-badge strong{font-size:13px!important}
 #student .personal-badge small{font-size:11px!important}
-.hw-management-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:12px 0}.hw-management-toolbar .hw-manage-tabs{margin:0}.hw-quick-note{font-size:14px}
+
 #student .student-growth-fold{margin:10px 0;border:1px solid #d7e0fa;border-radius:13px;background:#fff;overflow:hidden}
 #student .student-growth-fold>summary{cursor:pointer;padding:14px 16px;color:#302283;font-weight:800}
 #student .student-growth-fold>summary:focus-visible{outline:2px solid #4d45bd;outline-offset:-3px}
@@ -445,7 +445,7 @@ function enhanceTeacherSections(root){
  root.dataset.sectionsEnhanced='true';
 }
 
-import {renderAssignedHomework,renderTeacherHomeworkBank} from './lesson-homework.js?v=20261211-hizli';
+import {renderAssignedHomework,renderTeacherHomeworkBank} from './lesson-homework.js?v=20261211-alici';
 import { renderLearningGrowth } from './derslik-gelisim.js?v=20261211-acilir';
 import { renderManagedHomework, renderHomeworkHome } from './homework-demo-teacher.js?v=20261211-teslim-2';
 const canSeeHomeworkPilot=(role,p)=>p?.active===true&&p.role===role&&(role==='teacher'||(role==='student'&&String(p.student_code)==='1001'&&p.display_name==='Demo Öğrenci'));

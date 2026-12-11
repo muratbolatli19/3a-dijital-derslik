@@ -80,36 +80,33 @@ export function renderTeacherHomeworkBank(root,db,id,active,renderDemo){
  const header=add(panel,'div');header.className='hw-overview';
  add(header,'span','ÖĞRETMEN PANELİ').className='hw-eyebrow';add(header,'h3','Ödev Yönetimi');
  add(header,'p','Ödevi inceleyin, gönderin ve teslimleri aynı yerden takip edin.');
- const toolbar=add(panel,'div');toolbar.className='hw-management-toolbar';
- const tabs=add(toolbar,'div');tabs.className='hw-manage-tabs';tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Ödev yönetimi');
- let quickMode=false;
- const bankTab=button(tabs,'Ödev Testleri',()=>{quickMode=false;openTab(0);syncQuick()},'alt');
+ const tabs=add(panel,'div');tabs.className='hw-manage-tabs';tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Ödev yönetimi');
+ const bankTab=button(tabs,'Ödev Testleri',()=>openTab(0),'alt');
  const historyTab=button(tabs,'Ödev Takibi',()=>openTab(1),'alt');
  tabs.prepend(historyTab);
- const quick=button(toolbar,'＋ Hızlı Ödev Ver',()=>{quickMode=true;openTab(0);syncQuick();test.focus()},'hw-do');
- quick.setAttribute('aria-controls','hw-management-body-0');
  const history=add(panel,'section'),bank=add(panel,'section');
  const bodies=[bank,history],tabButtons=[bankTab,historyTab];
  tabButtons.forEach((b,i)=>{b.id='hw-management-tab-'+i;b.setAttribute('role','tab');b.setAttribute('aria-controls','hw-management-body-'+i);b.onkeydown=e=>{
   if(!['ArrowRight','ArrowLeft','Home','End'].includes(e.key))return;e.preventDefault();
   const j=e.key==='Home'?0:e.key==='End'?1:1-i;openTab(j);tabButtons[j].focus();
  };const body=bodies[i];body.id='hw-management-body-'+i;body.setAttribute('role','tabpanel');body.setAttribute('aria-labelledby',b.id)});
- function openTab(j){quick.setAttribute('aria-expanded',String(j===0&&quickMode));tabButtons.forEach((b,i)=>{b.setAttribute('aria-selected',String(i===j));b.tabIndex=i===j?0:-1;bodies[i].hidden=i!==j});if(j===1)drawHistory()}
+ function openTab(j){tabButtons.forEach((b,i)=>{b.setAttribute('aria-selected',String(i===j));b.tabIndex=i===j?0:-1;bodies[i].hidden=i!==j});if(j===1)drawHistory()}
  const bankGrid=add(bank,'div');bankGrid.className='hw-management-grid';
  const controls=add(bankGrid,'div');
- const bankTitle=add(controls,'h4','Testi seç ve incele');
- const quickNote=add(controls,'p','Bir online ödev testi seçin, alıcıyı ve tarihleri belirleyin. Gönderim onayınız olmadan öğrenci ekranına düşmez.');quickNote.className='hw-quick-note';quickNote.hidden=true;
+ add(controls,'h4','Testi seç ve incele');
  const testRow=add(controls,'div');testRow.className='hw-management-pick';
  const test=field(testRow,'Ödev testi','select');test.required=true;
  const inspect=button(testRow,'İncele',()=>viewTest(bankPreview,test.value), 'alt');inspect.disabled=true;
  const bankPreview=add(bankGrid,'aside');bankPreview.className='hw-management-preview';bankPreview.setAttribute('aria-label','Test içeriği');
  add(bankPreview,'p','İncele’ye dokunduğunuzda sorular ve cevap anahtarı burada açılır.');
- const form=add(controls,'form');form.className='hw-bank-form';form.hidden=true;
- const openForm=button(controls,'Ödev olarak ver',()=>{form.hidden=false;scope.focus()},'hw-do');openForm.disabled=true;
+ const openForm=button(controls,'Ödev Ver',()=>{form.hidden=false;openForm.setAttribute('aria-expanded','true');scope.focus()},'hw-do');openForm.disabled=true;openForm.setAttribute('aria-expanded','false');openForm.setAttribute('aria-controls','hw-give-form');
+ const form=add(controls,'form');form.id='hw-give-form';form.className='hw-bank-form';form.hidden=true;
   const scope=field(form,'Kime gönderilecek?','select');scope.required=true;
- scope.replaceChildren(new Option('Alıcı seçin',''),new Option('Öğrenci seç','selection'),new Option('3/A’nın tamamı (Demo hariç)','class'));
+ const chooseRecipient=new Option('Alıcı seçin','',true,true);chooseRecipient.disabled=true;
+ scope.replaceChildren(chooseRecipient,new Option('3/A’nın tamamı (Demo dâhil)','class'),new Option('Öğrenci seç','selection'));
  const roster=add(form,'fieldset');roster.hidden=true;add(roster,'legend','Öğrencileri seçin');
  const rosterWrap=add(roster,'div');rosterWrap.className='hw-assigned-roster';
+ const recipientCount=add(form,'small');recipientCount.setAttribute('role','status');recipientCount.style.gridColumn='1 / -1';recipientCount.hidden=true;
  const start=field(form,'Başlangıç (Türkiye saati)','datetime-local'),end=field(form,'Son teslim (Türkiye saati)','datetime-local');
  start.value=formatLocal(new Date());end.value=formatLocal(new Date(Date.now()+86400000));start.required=true;end.required=true;
  const notes=field(form,'Öğretmen notu (isteğe bağlı)','textarea');notes.maxLength=1200;
@@ -155,13 +152,12 @@ export function renderTeacherHomeworkBank(root,db,id,active,renderDemo){
  }
 
  let tests=[],students=[],saving=false,pending=null;
- const recipients=()=>scope.value==='class'?students.filter(x=>String(x.student_code)!=='1001').map(x=>x.id):scope.value==='selection'?[...rosterWrap.querySelectorAll(':checked')].map(x=>x.value):[];
+ const recipients=()=>scope.value==='class'?students.map(x=>x.id):scope.value==='selection'?[...rosterWrap.querySelectorAll(':checked')].map(x=>x.value):[];
  scope.onchange=()=>{roster.hidden=scope.value!=='selection';update()};
- function syncQuick(){bankTitle.textContent=quickMode?'Hızlı Ödev Ver':'Testi seç ve incele';quickNote.hidden=!quickMode;openForm.hidden=quickMode;form.hidden=!quickMode;}
  roster.onchange=update;test.onchange=()=>{
-  if(!quickMode)form.hidden=true;resetPreview(bankPreview,'Seçtiğiniz testi açmak için İncele’ye dokunun.');update()
+  form.hidden=true;openForm.setAttribute('aria-expanded','false');resetPreview(bankPreview,'Seçtiğiniz testi açmak için İncele’ye dokunun.');update()
  };
- function update(){inspect.disabled=openForm.disabled=!test.value;save.disabled=saving||!test.value||!recipients().length}
+ function update(){const count=recipients().length;inspect.disabled=openForm.disabled=!test.value;save.disabled=saving||!test.value||!count;recipientCount.hidden=!scope.value;recipientCount.textContent=count?count+' alıcı seçildi.':scope.value==='class'?'Aktif öğrenci bulunamadı.':'Listeden bir veya daha fazla öğrenci seçin.'}
  async function drawHistory(){
   try{
    const all=await rows(db,'teacher',id);if(!active())return;results.replaceChildren();
@@ -185,7 +181,8 @@ export function renderTeacherHomeworkBank(root,db,id,active,renderDemo){
   e.preventDefault();if(saving||!active())return;
   const ids=recipients(),t=tests.find(x=>x.id===test.value),begin=toDate(start.value),finish=toDate(end.value);
   if(!t||!ids.length||!Number.isFinite(begin)||!Number.isFinite(finish)||finish<=Math.max(begin,Date.now())){msg.textContent='Testi, alıcıyı ve geçerli tarih aralığını seçin.';return}
-  if(!window.confirm(t.subject+' · '+t.title+' — '+ids.length+' öğrenciye gönderilsin mi?'))return;
+  const target=scope.value==='class'?'3/A’nın tamamına (Demo dâhil, '+ids.length+' alıcı)':ids.length+' seçili öğrenciye';
+  if(!window.confirm(t.subject+' · '+t.title+' — '+target+' gönderilsin mi?'))return;
   saving=true;update();msg.textContent='Gönderiliyor…';
   const note=notes.value.trim(),key=JSON.stringify([t.id,ids,begin,finish,note]);
   if(pending?.key!==key)pending={key,batch:crypto.randomUUID()};
@@ -208,6 +205,7 @@ export function renderTeacherHomeworkBank(root,db,id,active,renderDemo){
    if(tr.error||sr.error)throw Error();if(!active())return;
    tests=tr.data||[];students=sr.data||[];
    test.replaceChildren(new Option(tests.length?'Ödev testi seçin':'Katalogda henüz test yok',''),...tests.map(t=>new Option(t.week_number+'. Hafta · '+t.subject+' · '+t.title,t.id)));
+   rosterWrap.replaceChildren();
    students.forEach(s=>{const l=add(rosterWrap,'label');const c=add(l,'input');c.type='checkbox';c.value=s.id;add(l,'span',s.display_name)});
    update();
   }catch{if(active()){test.replaceChildren(new Option('Ödev testleri yüklenemedi',''));loadStatus.textContent='Ödev testleri alınamadı.';button(loadStatus,'Tekrar dene',()=>{loadStatus.replaceChildren();load()},'alt')}}
