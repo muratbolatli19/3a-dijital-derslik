@@ -80,20 +80,25 @@ export function renderTeacherHomeworkBank(root,db,id,active,renderDemo){
  const header=add(panel,'div');header.className='hw-overview';
  add(header,'span','ÖĞRETMEN PANELİ').className='hw-eyebrow';add(header,'h3','Ödev Yönetimi');
  add(header,'p','Ödevi inceleyin, gönderin ve teslimleri aynı yerden takip edin.');
- const tabs=add(panel,'div');tabs.className='hw-manage-tabs';tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Ödev yönetimi');
- const bankTab=button(tabs,'Ödev Testleri',()=>openTab(0),'alt');
+ const toolbar=add(panel,'div');toolbar.className='hw-management-toolbar';
+ const tabs=add(toolbar,'div');tabs.className='hw-manage-tabs';tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Ödev yönetimi');
+ let quickMode=false;
+ const bankTab=button(tabs,'Ödev Testleri',()=>{quickMode=false;openTab(0);syncQuick()},'alt');
  const historyTab=button(tabs,'Ödev Takibi',()=>openTab(1),'alt');
  tabs.prepend(historyTab);
+ const quick=button(toolbar,'＋ Hızlı Ödev Ver',()=>{quickMode=true;openTab(0);syncQuick();test.focus()},'hw-do');
+ quick.setAttribute('aria-controls','hw-management-body-0');
  const history=add(panel,'section'),bank=add(panel,'section');
  const bodies=[bank,history],tabButtons=[bankTab,historyTab];
  tabButtons.forEach((b,i)=>{b.id='hw-management-tab-'+i;b.setAttribute('role','tab');b.setAttribute('aria-controls','hw-management-body-'+i);b.onkeydown=e=>{
   if(!['ArrowRight','ArrowLeft','Home','End'].includes(e.key))return;e.preventDefault();
   const j=e.key==='Home'?0:e.key==='End'?1:1-i;openTab(j);tabButtons[j].focus();
  };const body=bodies[i];body.id='hw-management-body-'+i;body.setAttribute('role','tabpanel');body.setAttribute('aria-labelledby',b.id)});
- function openTab(j){tabButtons.forEach((b,i)=>{b.setAttribute('aria-selected',String(i===j));b.tabIndex=i===j?0:-1;bodies[i].hidden=i!==j});if(j===1)drawHistory()}
+ function openTab(j){quick.setAttribute('aria-expanded',String(j===0&&quickMode));tabButtons.forEach((b,i)=>{b.setAttribute('aria-selected',String(i===j));b.tabIndex=i===j?0:-1;bodies[i].hidden=i!==j});if(j===1)drawHistory()}
  const bankGrid=add(bank,'div');bankGrid.className='hw-management-grid';
  const controls=add(bankGrid,'div');
- add(controls,'h4','Testi seç ve incele');
+ const bankTitle=add(controls,'h4','Testi seç ve incele');
+ const quickNote=add(controls,'p','Bir online ödev testi seçin, alıcıyı ve tarihleri belirleyin. Gönderim onayınız olmadan öğrenci ekranına düşmez.');quickNote.className='hw-quick-note';quickNote.hidden=true;
  const testRow=add(controls,'div');testRow.className='hw-management-pick';
  const test=field(testRow,'Ödev testi','select');test.required=true;
  const inspect=button(testRow,'İncele',()=>viewTest(bankPreview,test.value), 'alt');inspect.disabled=true;
@@ -110,6 +115,7 @@ export function renderTeacherHomeworkBank(root,db,id,active,renderDemo){
  const notes=field(form,'Öğretmen notu (isteğe bağlı)','textarea');notes.maxLength=1200;
  const save=add(form,'button','Gönder');save.type='submit';save.className='hw-do';save.disabled=true;
  const msg=add(form,'p');msg.setAttribute('role','status');
+ const loadStatus=add(controls,'p');loadStatus.setAttribute('role','status');
  const historyGrid=add(history,'div');historyGrid.className='hw-management-grid';
  const sent=add(historyGrid,'div');add(sent,'h4','Gönderilen ödevler');const results=add(sent,'div');const historyStatus=add(sent,'p');historyStatus.setAttribute('role','status');
  const historyPreview=add(historyGrid,'aside');historyPreview.className='hw-management-preview';historyPreview.setAttribute('aria-label','Gönderilen ödevin içeriği');add(historyPreview,'p','Gönderilen bir ödevi inceleyerek sorularını ve teslim durumunu görün.');
@@ -151,8 +157,9 @@ export function renderTeacherHomeworkBank(root,db,id,active,renderDemo){
  let tests=[],students=[],saving=false,pending=null;
  const recipients=()=>scope.value==='class'?students.filter(x=>String(x.student_code)!=='1001').map(x=>x.id):scope.value==='selection'?[...rosterWrap.querySelectorAll(':checked')].map(x=>x.value):[];
  scope.onchange=()=>{roster.hidden=scope.value!=='selection';update()};
+ function syncQuick(){bankTitle.textContent=quickMode?'Hızlı Ödev Ver':'Testi seç ve incele';quickNote.hidden=!quickMode;openForm.hidden=quickMode;form.hidden=!quickMode;}
  roster.onchange=update;test.onchange=()=>{
-  form.hidden=true;resetPreview(bankPreview,'Seçtiğiniz testi açmak için İncele’ye dokunun.');update()
+  if(!quickMode)form.hidden=true;resetPreview(bankPreview,'Seçtiğiniz testi açmak için İncele’ye dokunun.');update()
  };
  function update(){inspect.disabled=openForm.disabled=!test.value;save.disabled=saving||!test.value||!recipients().length}
  async function drawHistory(){
@@ -203,7 +210,7 @@ export function renderTeacherHomeworkBank(root,db,id,active,renderDemo){
    test.replaceChildren(new Option(tests.length?'Ödev testi seçin':'Katalogda henüz test yok',''),...tests.map(t=>new Option(t.week_number+'. Hafta · '+t.subject+' · '+t.title,t.id)));
    students.forEach(s=>{const l=add(rosterWrap,'label');const c=add(l,'input');c.type='checkbox';c.value=s.id;add(l,'span',s.display_name)});
    update();
-  }catch{if(active()){test.replaceChildren(new Option('Ödev testleri yüklenemedi',''));msg.textContent='Sayfayı yeniden açıp tekrar deneyin.'}}
+  }catch{if(active()){test.replaceChildren(new Option('Ödev testleri yüklenemedi',''));loadStatus.textContent='Ödev testleri alınamadı.';button(loadStatus,'Tekrar dene',()=>{loadStatus.replaceChildren();load()},'alt')}}
  }
  openTab(1);load();
 }
