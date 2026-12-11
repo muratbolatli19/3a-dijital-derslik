@@ -14,6 +14,23 @@ async function rows(db,role,id,batchId=null){
  if(error)throw error;
  return (data||[]).map(a=>{const s=Array.isArray(a.lesson_homework_submissions)?a.lesson_homework_submissions[0]:a.lesson_homework_submissions;return {...a,done:s?.completed_at||null,correct:s?.correct_count??null,points:s?.league_points??null}});
 }
+// Sum only points already credited by the server, never rescore submissions here.
+export async function readHomeworkPointTotals(db){
+ const totals=new Map(), size=500;
+ for(let start=0;;start+=size){
+  const {data,error}=await db.from('lesson_homework_submissions')
+   .select('assignment_id,league_points,lesson_homework_assignments!inner(student_id)')
+   .gt('league_points',0).order('assignment_id').range(start,start+size-1);
+  if(error)throw error;
+  const page=data||[];
+  for(const entry of page){
+   const a=entry.lesson_homework_assignments;
+   const student=(Array.isArray(a)?a[0]:a)?.student_id, points=Number(entry.league_points);
+   if(student&&Number.isInteger(points)&&points>0)totals.set(student,(totals.get(student)||0)+points);
+  }
+  if(page.length<size)return totals;
+ }
+}
 export function renderAssignedHomework(root,db,id,active,onSaved=()=>{},showEmpty=false){
  root.replaceChildren();root.hidden=true;root.className='hw-shell hw-study private-homework-home';
  let showing=false,signature='',snapshot=[],busy=false,drafts=new Map();
@@ -242,6 +259,7 @@ export function renderTeacherHomeworkBank(root,db,id,active,renderDemo){
       const correct=Number.isInteger(item.correct)&&item.correct>=0?item.correct:null;
       const wrong=correct!==null&&total>0&&correct<=total?total-correct:null;
       add(row,'span',correct===null?'Sonuç kaydı yok':correct+' doğru · '+(wrong===null?'yanlış sayısı doğrulanamadı':wrong+' yanlış'));
+      add(row,'small',Number.isInteger(item.points)?'Yıldız Ligi: +'+item.points+' puan':'Yıldız Ligi puan kaydı yok');
       add(row,'small','Teslim: '+date(item.done)+(item.cancelled?' · Ödev geri çekildi':''));
       inspectStudent(row,item,name);
      }
