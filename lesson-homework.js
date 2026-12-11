@@ -7,13 +7,13 @@ const formatLocal=d=>new Intl.DateTimeFormat('sv-SE',{year:'numeric',month:'2-di
 const toDate=s=>/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(s)?Date.parse(s+':00+03:00'):NaN;
 const field=(p,s,t)=>{const l=add(p,'label');add(l,'span',s);const e=add(l,t==='select'||t==='textarea'?t:'input');if(e.tagName==='INPUT')e.type=t;return e};
 async function rows(db,role,id){
- let q=db.from('lesson_homework_assignments').select('id,batch_id,test_id,title,subject,instructions,starts_at,ends_at,cancelled,student_id,lesson_homework_submissions(completed_at)').order('ends_at');
+ let q=db.from('lesson_homework_assignments').select('id,batch_id,test_id,title,subject,instructions,starts_at,ends_at,cancelled,student_id,lesson_homework_submissions(completed_at,correct_count,league_points)').order('ends_at');
  q=role==='teacher'?q.eq('teacher_id',id):q.eq('student_id',id).eq('cancelled',false);
  const {data,error}=await q;
  if(error)throw error;
- return (data||[]).map(a=>({...a,done:a.lesson_homework_submissions?.completed_at||a.lesson_homework_submissions?.[0]?.completed_at||null}));
+ return (data||[]).map(a=>{const s=Array.isArray(a.lesson_homework_submissions)?a.lesson_homework_submissions[0]:a.lesson_homework_submissions;return {...a,done:s?.completed_at||null,correct:s?.correct_count??null,points:s?.league_points??null}});
 }
-export function renderAssignedHomework(root,db,id,active){
+export function renderAssignedHomework(root,db,id,active,onSaved=()=>{},showEmpty=false){
  root.replaceChildren();root.hidden=true;root.className='hw-shell hw-study private-homework-home';
  let showing=false,signature='',snapshot=[],busy=false,drafts=new Map();
  const status=add(root,'p');status.setAttribute('role','status');status.hidden=true;
@@ -33,20 +33,20 @@ export function renderAssignedHomework(root,db,id,active){
   finally{busy=false}
  }
  function draw(force=false){
-  root.hidden=!snapshot.length;
+  root.hidden=!snapshot.length&&!showEmpty;
   const now=Date.now(), open=snapshot.filter(a=>!a.done&&now<Date.parse(a.ends_at)), done=snapshot.filter(a=>a.done);
   const expired=snapshot.filter(a=>!a.done&&now>=Date.parse(a.ends_at));
   const key=JSON.stringify([open,done,expired]);
   if(!force&&key===signature)return;signature=key;
   body.replaceChildren();
-  if(!snapshot.length)return;
+  if(!snapshot.length){if(showEmpty)add(body,'p','Şu anda sana gönderilmiş ödev yok.');return;}
   const card=add(body,'section');card.className='panel homework-home';card.dataset.hasHomework=String(open.length>0);
   add(card,'h3','📝 Ödev Durumu');
-  if(open.length)add(card,'p',open.length+' yeni ders ödevin var.');
+  if(open.length)add(card,'p',open.length+' yeni ders ödevin var.');if(open.length)add(card,'small','Doğru başına 10 puan. 22.30–07.00 arasında teslim alınır, Yıldız Ligi puanı verilmez.');
   function list(parent,arr,kind){
    for(let a of arr){
     const item=add(parent,'article');item.className='hw-assigned-row';
-    const content=add(item,'div');add(content,'strong',a.subject+' · '+a.title);add(content,'small',a.done?'Teslim: '+date(a.done):'Son teslim: '+date(a.ends_at));
+    const content=add(item,'div');add(content,'strong',a.subject+' · '+a.title);add(content,'small',a.done?'Teslim: '+date(a.done):'Son teslim: '+date(a.ends_at));if(a.correct!==null)add(content,'small',a.correct+' doğru · Yıldız Ligi +'+a.points+' puan');
     if(kind==='active')button(item,'Ödevi yap',()=>openTest(a),'hw-do');
     else add(item,'span',kind==='done'?'Teslim edildi':'Süresi doldu').className='hw-badge';
    }
@@ -65,10 +65,10 @@ export function renderAssignedHomework(root,db,id,active){
    if(r.error||!Array.isArray(r.data?.questions)||!r.data.questions.length)throw Error('Bu ödev şu anda açılamıyor.');
    return r.data;
   },submit:async answers=>{
-   let r=await db.from('lesson_homework_submissions').insert({assignment_id:a.id,answers});
+   let r=await db.from('lesson_homework_submissions').insert({assignment_id:a.id,answers}).select('correct_count,league_points').maybeSingle();
    if(r.error&&r.error.code!=='23505')throw Error('Ödev kaydedilemedi. Teslim süresini ve bağlantını kontrol et.');
    if(!active())return;
-   drafts.delete(a.id);back();status.hidden=false;status.textContent='Ödevin teslim edildi.';await refresh();
+   drafts.delete(a.id);back();status.hidden=false;status.textContent='Ödevin teslim edildi.'+(r.data?.correct_count!=null?' '+r.data.correct_count+' doğru · Yıldız Ligi +'+r.data.league_points+' puan.':'');await refresh();void Promise.resolve().then(onSaved).catch(()=>{});
   }});
  }
  refresh();
@@ -83,7 +83,8 @@ export function renderTeacherHomeworkBank(root,db,id,active,renderDemo){
  const tabs=add(panel,'div');tabs.className='hw-manage-tabs';tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Ödev yönetimi');
  const bankTab=button(tabs,'Ödev Testleri',()=>openTab(0),'alt');
  const historyTab=button(tabs,'Ödev Takibi',()=>openTab(1),'alt');
- const bank=add(panel,'section'),history=add(panel,'section');
+ tabs.prepend(historyTab);
+ const history=add(panel,'section'),bank=add(panel,'section');
  const bodies=[bank,history],tabButtons=[bankTab,historyTab];
  tabButtons.forEach((b,i)=>{b.id='hw-management-tab-'+i;b.setAttribute('role','tab');b.setAttribute('aria-controls','hw-management-body-'+i);b.onkeydown=e=>{
   if(!['ArrowRight','ArrowLeft','Home','End'].includes(e.key))return;e.preventDefault();
@@ -112,10 +113,6 @@ export function renderTeacherHomeworkBank(root,db,id,active,renderDemo){
  const historyGrid=add(history,'div');historyGrid.className='hw-management-grid';
  const sent=add(historyGrid,'div');add(sent,'h4','Gönderilen ödevler');const results=add(sent,'div');const historyStatus=add(sent,'p');historyStatus.setAttribute('role','status');
  const historyPreview=add(historyGrid,'aside');historyPreview.className='hw-management-preview';historyPreview.setAttribute('aria-label','Gönderilen ödevin içeriği');add(historyPreview,'p','Gönderilen bir ödevi inceleyerek sorularını ve teslim durumunu görün.');
- if(renderDemo){
-  const demo=add(history,'details');demo.className='hw-demo-history';add(demo,'summary','Demo Ödev Takibi');const mount=add(demo,'div');
-  let opened=false;demo.ontoggle=()=>{if(demo.open&&!opened){opened=true;renderDemo(mount)}};
- }
  const revisions=new WeakMap();
  function resetPreview(target,message){revisions.set(target,{});target.replaceChildren();add(target,'p',message)}
  async function viewTest(target,ref,batch=null){
@@ -134,7 +131,7 @@ export function renderTeacherHomeworkBank(root,db,id,active,renderDemo){
     const record=add(target,'details');add(record,'summary','Öğrenci teslimleri ('+batch.length+')');
     const names=new Map(students.map(p=>[p.id,p.display_name]));
     const roster=add(record,'ul');
-    batch.forEach(item=>add(roster,'li',(names.get(item.student_id)||'Öğrenci')+' · '+(item.done?'Teslim: '+date(item.done):item.cancelled?'Geri çekildi':'Teslim edilmedi')));
+    batch.forEach(item=>add(roster,'li',(names.get(item.student_id)||'Öğrenci')+' · '+(item.done?'Teslim: '+date(item.done)+(item.correct!==null?' · '+item.correct+' doğru · '+item.points+' puan':''):item.cancelled?'Geri çekildi':'Teslim edilmedi')));
    }
    const list=add(target,'ol');
    data.questions.forEach(q=>{
@@ -208,5 +205,5 @@ export function renderTeacherHomeworkBank(root,db,id,active,renderDemo){
    update();
   }catch{if(active()){test.replaceChildren(new Option('Ödev testleri yüklenemedi',''));msg.textContent='Sayfayı yeniden açıp tekrar deneyin.'}}
  }
- openTab(0);load();
+ openTab(1);load();
 }
