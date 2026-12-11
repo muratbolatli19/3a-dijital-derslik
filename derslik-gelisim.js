@@ -1,4 +1,5 @@
 const add=(p,t,s)=>{const n=document.createElement(t);if(s!=null)n.textContent=s;p.append(n);return n};
+const fold=(root,title)=>{const d=add(root,'details');d.className='student-growth-fold';add(d,'summary',title);return add(d,'div')};
 const rows=x=>Array.isArray(x)?x:x?[x]:[];
 const sub=a=>rows(a.lesson_homework_submissions)[0];
 export async function renderLearningGrowth(root,db,role,account,active){
@@ -21,14 +22,15 @@ export async function renderLearningGrowth(root,db,role,account,active){
    for(const s of items){const d=add(wrap,'details');add(d,'summary',s.subject+' · '+s.wrong+'/'+s.total+' yanlış · '+s.title);add(d,'p',s.q.prompt);add(d,'p',s.q.rationale||'Çözüm açıklaması eklenmemiş.');}
    return;
   }
-  status.remove();add(wrap,'h2','Öğrenci ve Veli Gelişim Özeti');
-  add(wrap,'p','Burada yalnızca açık olan öğrenci hesabının online ödevleri görünür. Velinizle birlikte inceleyebilirsiniz.');
-  const completed=tasks.filter(a=>sub(a)?.completed_at).length;add(wrap,'p',completed+' teslim edildi · '+(tasks.length-completed)+' teslim edilmedi');
-  const list=add(wrap,'ul');for(const a of tasks){const s=sub(a),done=s?.completed_at;add(list,'li',a.subject+' · '+a.title+' — '+(done?'Teslim edildi'+(s.correct_count!=null?' · '+s.correct_count+' doğru':''):new Date(a.ends_at)<new Date()?'Süresi doldu · Teslim edilmedi':'Teslim edilmedi'));}if(!tasks.length)add(wrap,'p','Henüz bu öğrenciye gönderilmiş ödev yok.');
-  add(wrap,'h2','Yanlışlarımdan Öğreniyorum');add(wrap,'p','Teslim ettiğin ödevlerin süresi dolduğunda yanlış cevap açıklamaları burada görünür.');
+  status.remove();add(wrap,'h2','Öğrenci ve Veli Gelişimi');
+   const overview=fold(wrap,'Öğrenci ve Veli Gelişim Özeti');
+  add(overview,'p','Burada yalnızca açık olan öğrenci hesabının online ödevleri görünür. Velinizle birlikte inceleyebilirsiniz.');
+  const completed=tasks.filter(a=>sub(a)?.completed_at).length;add(overview,'p',completed+' teslim edildi · '+(tasks.length-completed)+' teslim edilmedi');
+  const list=tasks.length?add(overview,'ul'):null;for(const a of tasks){const s=sub(a),done=s?.completed_at;add(list,'li',a.subject+' · '+a.title+' — '+(done?'Teslim edildi'+(s.correct_count!=null?' · '+s.correct_count+' doğru':''):new Date(a.ends_at)<new Date()?'Süresi doldu · Teslim edilmedi':'Teslim edilmedi'));}if(!tasks.length)add(overview,'p','Henüz bu öğrenciye gönderilmiş ödev yok.');
+  const mistakes=fold(wrap,'Yanlışlarımdan Öğreniyorum');add(mistakes,'p','Teslim ettiğin ödevlerin süresi dolduğunda yanlış cevap açıklamaları burada görünür.');
   const wrong=await db.rpc('my_closed_homework_mistakes');if(!read())return;
-  if(wrong.error){add(wrap,'p','Yanlış cevaplar şu anda yüklenemedi.');return;}
-  if(!rows(wrong.data).length)add(wrap,'p','Şu an gösterilecek yanlış cevap yok.');
-  for(const s of rows(wrong.data)){const d=add(wrap,'details');add(d,'summary',s.subject+' · '+s.title);add(d,'p',s.prompt);add(d,'p','Senin cevabın: '+(s.picked??'—'));add(d,'p','Doğru cevap: '+(s.correct??'—'));if(s.rationale)add(d,'p',s.rationale);}
+  if(wrong.error){add(mistakes,'p','Yanlış cevaplar şu anda yüklenemedi.');return;}
+  if(!rows(wrong.data).length)add(mistakes,'p','Şu an gösterilecek yanlış cevap yok.');
+  for(const s of rows(wrong.data)){const d=add(mistakes,'details');add(d,'summary',s.subject+' · '+s.title);add(d,'p',s.prompt);add(d,'p','Senin cevabın: '+(s.picked??'—'));add(d,'p','Doğru cevap: '+(s.correct??'—'));if(s.rationale)add(d,'p',s.rationale);}
  }catch{if(read()){if(!status.isConnected)wrap.append(status);status.textContent='Gelişim özeti yüklenemedi. Bu, kayıt olmadığı anlamına gelmez.'}}
 }
