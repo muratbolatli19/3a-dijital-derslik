@@ -753,6 +753,45 @@ async function showSystemHealth(){
  if(students.count===0){const p=document.createElement('p');p.textContent='Öğrenci hesabı henüz yok. Öğrenci girişi ve puan sıralaması gerçek hesaplarla denenemiyor.';box.append(p)}
 }
 $('refreshSystemHealth').onclick=showSystemHealth;
+function appendLeagueArchives(host){
+ const fold=document.createElement('details');fold.className='teacher-section';
+ const label=document.createElement('summary');label.textContent='📁 Yıldız Ligi · Dönem Arşivi';fold.append(label);
+ const body=document.createElement('div');body.style.padding='10px';fold.append(body);host.append(fold);
+ let loaded=false,busy=false;
+ const paragraph=(parent,words)=>{const el=document.createElement('p');el.textContent=words;parent.append(el);return el;};
+ fold.addEventListener('toggle',async()=>{
+  if(!fold.open||loaded||busy||profile?.role!=='teacher')return;
+  busy=true;const viewer=me?.id;body.textContent='Arşiv yükleniyor…';
+  try{
+   const {data,error}=await db.rpc('teacher_league_archives_v1');
+   if(!fold.isConnected||me?.id!==viewer||profile?.role!=='teacher'){body.replaceChildren();return;}
+   if(error)throw error;
+   body.replaceChildren();
+   if(!data?.length)paragraph(body,'Henüz kaydedilmiş dönem yok.');
+   for(const archive of data||[]){
+    const entry=document.createElement('details');entry.className='teacher-fold';
+    const header=document.createElement('summary');
+    header.textContent=archive.title+' · '+(archive.is_final?'Dönem kapanışı':'Sıfırlama öncesi kayıt');
+    entry.append(header);
+    paragraph(entry,new Date(archive.captured_at).toLocaleString('tr-TR',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Istanbul'})+' (Türkiye saati) · Demo hesabı hariç.');
+    const wrap=document.createElement('div');wrap.style.overflowX='auto';
+    const table=document.createElement('table');table.style.cssText='width:100%;border-collapse:collapse;text-align:left';
+    const cols=[['rank','Sıra'],['name','Öğrenci'],['game','Oyun'],['test','Test'],['task','Görev'],['lesson','Ders ödülleri'],['reading','Okuma'],['homework','Ödev'],['total','Toplam']];
+    const head=table.createTHead().insertRow();
+    for(const [,caption] of cols){const th=document.createElement('th');th.textContent=caption;th.style.padding='8px';th.scope='col';head.append(th);}
+    const tb=table.createTBody();
+    for(const row of archive.scores||[]){
+     const tr=tb.insertRow();
+     for(const [key] of cols){const cell=tr.insertCell();cell.textContent=String(row[key]??'');cell.style.cssText='padding:8px;border-bottom:1px solid #dadfe7';}
+    }
+    wrap.append(table);entry.append(wrap);body.append(entry);
+   }
+   loaded=true;
+  }catch(e){body.replaceChildren();paragraph(body,'Arşiv yüklenemedi. Bölümü kapatıp tekrar açın.');}
+  finally{busy=false;}
+ });
+}
+
 async function teacherView(){await showSystemHealth();await manageOnlineTests();await manageReadyGames();
  const {data:lessons,error}=await db.from('lessons').select('id,title,subject,outcome,explanation,video_url,published,week_start,deleted_at').is('deleted_at',null).order('week_start',{ascending:false});if(error){msg(error.message);return}
  const {data:acts,error:actError}=await db.from('activities').select('lesson_id,deleted_at').is('deleted_at',null);
@@ -896,6 +935,7 @@ const leagueHost=$('teacherLeague');if(leagueHost){
  const scroll=document.createElement('div');scroll.style.overflowX='auto';scroll.append(table);section.append(scroll);
  const note=document.createElement('p');note.textContent='Toplam = oyun + test + tamamlanan benzersiz görev × 10 + ders ödülleri + okuma + ödev. Ödev sütunu yalnızca Yıldız Ligi’ne kaydedilen puanları gösterir.';section.append(note);}
  leagueHost.append(section);
+ appendLeagueArchives(leagueHost);
 }
 
 
