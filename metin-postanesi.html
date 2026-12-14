@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#104750"><title>Metin Postanesi | 3/A Dijital Derslik</title><link rel="stylesheet" href="metin-postanesi/stil.css"></head><body>
+<header class="mast">
+ <div class="brand"><img src="dijital-derslik-yeni-amblem.png" alt=""><div><small>3/A · TÜRKÇE · METİN TÜRLERİ</small><p>Dijital Derslik</p></div></div>
+ <div class="title">Metin Postanesi</div>
+ <nav aria-label="Oyun ayarları"><button type="button" id="how" title="Nasıl oynanır?" aria-label="Nasıl oynanır?">?</button><button type="button" id="mute" aria-pressed="false" title="Sesi aç veya kapat">🔊 <span>Ses açık</span></button><button type="button" id="fullscreen" title="Tam ekran" aria-label="Tam ekran">⛶</button></nav>
+</header>
+<main>
+<div class="hud" aria-label="Tur ve puan">
+ <div class="route-progress"><span id="stopName">1. Durak · Mahalle</span><div class="steps"><div id="routeFill"></div><b></b><b></b><b></b></div></div>
+ <div class="stamp" id="counter">0 / 15</div>
+ <div class="score" id="points"><span>★</span> <b>0</b> <small>PUAN</small></div>
+</div>
+<div id="stage" class="stage" data-state="welcome" data-district="0" aria-label="Postane oyun alanı">
+ <div class="layer town neighborhood"></div><div class="layer town park"></div><div class="layer town school-road"></div><div class="layer destination"></div>
+ <div class="light"></div>
+ <div class="waypoint" id="waypoint">● <span>Mahalle durağı</span></div>
+ <div class="sprite" id="postman" aria-hidden="true"></div>
+ <div class="message-tag" id="travelText" aria-live="polite" hidden></div>
+ <section id="welcome" class="intro curtain">
+  <div class="postmark">15<br><small>ZARF</small></div><span class="eyebrow">OKULA TESLİMAT GÖREVİ</span><h1>Metin<br>Postanesi</h1>
+  <p>Zarfı aç, metnin ipucunu bul ve doğru posta kutusuna teslim et.</p>
+  
+  <button type="button" id="start" class="action">Rotaya Başla <span>›</span></button>
+  <small class="practice" id="startStatus">Yıldız Ligi: İlk tamamlamada puan kaydedilir.</small>
+ </section>
+ <section id="packet" class="packet" hidden>
+  <button type="button" id="open" class="action">✉ &nbsp; Zarfı Aç</button>
+ </section>
+ <section id="delivery" class="delivery" hidden aria-label="Zarfı doğru kutuya teslim et">
+  <article class="letter" tabindex="-1" id="letter">
+   <div class="letter-head"><b id="label">ZARF 01</b><span>Metin hangi türe ait?</span><button type="button" id="read" aria-label="Metni sesli oku" title="Metni sesli oku">🔊</button></div>
+   <p id="sample"></p>
+  </article>
+  <div class="tray">
+   <div class="taskline"><button type="button" class="envelope" id="parcel" aria-label="Taşınabilir zarf. Bir posta kutusunu seç."><svg viewBox="0 0 100 70" aria-hidden="true"><path d="M5 12Q5 6 12 6H88Q95 6 95 12V58Q95 64 88 64H12Q5 64 5 58Z" fill="#ffda64" stroke="#713f0f" stroke-width="4"/><path d="m8 58 35-28m48 28L57 30M8 10l40 33q2 2 4 0l40-33" fill="#ffe889" stroke="#9e621a" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/><circle cx="50" cy="42" r="8" fill="#e7794a" stroke="#874139" stroke-width="3"/></svg></button><div id="feedback" class="feedback neutral" role="status" aria-live="polite">Zarfı sürükle veya bir kutuya dokun.</div></div>
+   <div class="boxes" id="boxes" role="group" aria-label="Metin türü posta kutuları"></div>
+   <div class="controls"><button type="button" id="next" class="action" hidden>Sonraki Zarf <span>›</span></button></div>
+  </div>
+ </section>
+ <section id="finish" class="intro final" hidden>
+  <span class="eyebrow">BAŞARIYLA TESLİM EDİLDİ</span><h2>Okula ulaştın!</h2><p>Süleymaniye Okulları<br><b>Seyirce Şubesi</b></p>
+  <div class="final-score"><b id="finalScore">150</b> <span>/ 150</span></div>
+  <p id="finalDetail"></p>
+  <details id="review"><summary>Tekrar bakacağın zarflar</summary><ul id="reviewList"></ul></details>
+  <button type="button" id="again" class="action">Yeni Rotaya Çık</button>
+  <p class="practice" id="leagueResult" role="status" aria-live="polite"></p><button type="button" id="retryLeague" class="retry" hidden>Puanı yeniden kaydet</button>
+ </section>
+</div>
+</main>
+<dialog id="help"><h2>Nasıl oynanır?</h2><ol><li>Zarfı aç ve metni oku. Süre sınırı yok.</li><li>Zarfı doğru kutuya sürükle ya da kutuya dokun. Klavyede 1, 2 veya 3’ü de kullanabilirsin.</li><li>İlk doğru seçim +10. Yanlış seçimde ipucunu oku ve yeniden dene; o zarfın puanı değişmez.</li><li>15 teslimattan sonra Seyirce Şubesi’ne ulaş.</li></ol><form method="dialog"><button class="action" autofocus>Tamam</button></form></dialog>
+<script defer src="yildiz-ligi-saatleri.js?v=2"></script><script defer src="metin-postanesi/icerik.js"></script><script defer src="metin-postanesi/ses-0.js"></script><script defer src="metin-postanesi/ses-1.js"></script><script defer src="metin-postanesi/ses-2.js"></script><script defer src="metin-postanesi/ses-3.js"></script><script defer src="metin-postanesi/ses-4.js"></script><script defer src="metin-postanesi/oyun.js"></script>
+</body></html>
