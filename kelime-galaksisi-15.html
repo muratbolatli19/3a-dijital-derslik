@@ -13,10 +13,10 @@ function reportLeague(payload){
    retry.hidden=true;
    status.textContent='Yıldız Ligi puanı kaydediliyor…';
    try{
-     const {saveLeagueScore}=await import('./yildiz-ligi-oyun-kaydi.js?v=1');
+     const {saveLeagueScore}=await import('./yildiz-ligi-oyun-kaydi.js?v=4');
      const result=await saveLeagueScore(payload);
      if(revision!==leagueRevision)return;
-     status.textContent=result.league_paused?'Bu saatlerde Yıldız Ligi puanı verilmez (22.30–07.00).':result.practice?'Alıştırma tamamlandı. Yıldız Ligi için öğrenci hesabınızla giriş yapın.':
+     status.textContent=result.legacy_period?'Önceki dönem oyunu. Bu oyun Yıldız Ligi puanı vermez.':result.league_paused?'Bu saatlerde Yıldız Ligi puanı verilmez (22.30–07.00).':result.practice?'Alıştırma tamamlandı. Yıldız Ligi için öğrenci hesabınızla giriş yapın.':
        result.already?'Bu oyundan daha önce '+result.score+' puan kazandın. Yeni puan eklenmedi.':
        'Yıldız Ligi’ne '+result.added+' puan kaydedildi.';
    }catch(err){

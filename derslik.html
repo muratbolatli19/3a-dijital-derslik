@@ -540,8 +540,9 @@ async function showStudentPreview(studentId){
  const signed=await db.storage.from('student-avatars-private').createSignedUrl(studentId+'/profile.webp',300);
  if(signed.data?.signedUrl){const img=document.createElement('img');img.src=signed.data.signedUrl;img.alt='Roketli profil fotoğrafı';img.style.cssText='width:84px;height:84px;object-fit:cover;border-radius:50%';avatar.replaceChildren(img)}
  const name=document.createElement('h3');name.textContent='🚀 '+person.display_name;root.append(name);
- const points=(a.data||[]).reduce((n,x)=>n+x.points,0)+(t.data||[]).reduce((n,x)=>n+x.score,0)+(g.data||[]).reduce((n,x)=>n+x.score,0)+(prog.data||[]).filter(x=>x.status==='completed'&&x.league_awarded_at).length*10+(reading.data||[]).reduce((n,x)=>n+Number(x.score),0);
- const summary=document.createElement('p');summary.textContent='⭐ Toplam puan: '+points+' · 🎯 Tamamlanan görev: '+(prog.data||[]).filter(x=>x.status==='completed').length;root.append(summary);
+ const current=await db.rpc('league_points_v2',{p_student:studentId});
+ const points=current.error?'yüklenemedi':(current.data?.[0]?.total??0);
+ const summary=document.createElement('p');summary.textContent='⭐ Dönem puanı: '+points+' · 🎯 Tamamlanan görev: '+(prog.data||[]).filter(x=>x.status==='completed').length;root.append(summary);
  const shortcuts=document.createElement('div');shortcuts.className='panel';const sh=document.createElement('h3');sh.textContent='🎮 Öğrencinin etkinlik ve test merkezleri';shortcuts.append(sh);
 for(const [label,url] of [['📝 Online testleri ve Yıldız Ligi’ni aç','oyun-test-merkezi.html'],['🌉 Yuvarlama Köprüsü oyununu önizle','yuvarlama-koprusu.html?preview=1']]){
 const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=label;link.style.cssText='display:block;margin:12px 0;font-weight:700';shortcuts.append(link)}
@@ -926,14 +927,14 @@ const leagueHost=$('teacherLeague');if(leagueHost){
  const wasOpen=leagueHost.querySelector('details')?.open||false;leagueHost.replaceChildren();
  const section=document.createElement('details');section.className='teacher-section';section.open=false;
  const heading=document.createElement('summary');heading.textContent='🏆 Öğrenci Puanları ve Sınıf Sıralaması';section.append(heading);
- const scoreError=studentError||progressError||testScoreError||gameScoreError||awardScoreError||readingScoreError||homeworkPointsError;
+ const cycle=await db.rpc('league_points_v2');const scoreError=cycle.error;
  if(scoreError){const warning=document.createElement('p');warning.textContent='Puan verileri eksik: '+scoreError.message;section.append(warning)}else{
  const table=document.createElement('table');table.style.cssText='width:100%;border-collapse:collapse;text-align:left';table.innerHTML='<thead><tr><th>Sıra</th><th>Öğrenci</th><th>Oyun</th><th>Test</th><th>Görev</th><th>Ders ödülleri</th><th>Okuma</th><th>Ödev</th><th>Toplam</th></tr></thead>';
  const body=document.createElement('tbody');
- const ranked=(students||[]).filter(s=>s.active===true&&!(s.display_name==='Demo Öğrenci'&&s.student_code==='1001')).map(s=>{const game=(gameScores||[]).filter(x=>x.student_id===s.id).reduce((n,x)=>n+Number(x.score||0),0),test=(testScores||[]).filter(x=>x.student_id===s.id).reduce((n,x)=>n+Number(x.score||0),0),lesson=(lessonAwards||[]).filter(x=>x.student_id===s.id).reduce((n,x)=>n+Number(x.points||0),0),task=new Set((records||[]).filter(x=>x.student_id===s.id&&x.status==='completed'&&x.league_awarded_at).map(x=>x.activity_id)).size*10;const reading=(readingScores||[]).filter(x=>x.student_id===s.id).reduce((n,x)=>n+Number(x.score||0),0);const homework=homeworkPointTotals.get(s.id)||0;return {name:s.display_name,game,test,lesson,task,reading,homework,total:game+test+lesson+task+reading+homework}}).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name,'tr'));
+ const ranked=cycle.data||[];
  ranked.forEach((s,i)=>{const tr=document.createElement('tr');for(const v of [new Set(ranked.slice(0,i+1).map(x=>x.total)).size,s.name,s.game,s.test,s.task,s.lesson,s.reading,s.homework,s.total]){const td=document.createElement('td');td.style.cssText='padding:8px;border-bottom:1px solid #ddd';td.textContent=v;tr.append(td)}body.append(tr)});table.append(body);
  const scroll=document.createElement('div');scroll.style.overflowX='auto';scroll.append(table);section.append(scroll);
- const note=document.createElement('p');note.textContent='Toplam = oyun + test + tamamlanan benzersiz görev × 10 + ders ödülleri + okuma + ödev. Ödev sütunu yalnızca Yıldız Ligi’ne kaydedilen puanları gösterir.';section.append(note);}
+ const note=document.createElement('p');note.textContent='Yalnızca bu dönemin yeni içerikleri puan getirir. Önceki içerikler alıştırma olarak açık kalır.';section.append(note);}
  leagueHost.append(section);
  appendLeagueArchives(leagueHost);
 }
@@ -993,7 +994,7 @@ for(const student of students||[]){
  const title=document.createElement('strong');title.textContent=' '+student.display_name+' · '+(student.student_code||'');card.append(title);
  const select=document.createElement('input');select.type='file';select.accept='image/jpeg,image/png,image/webp';
  const info=document.createElement('p');info.textContent='📖 Anlatım: '+(awarded[student.id]?.narration||0)+' · 🎥 Video: '+(awarded[student.id]?.video||0)+' · 🎮 Etkinlik: '+((byStudent[student.id]?.completed||0)*10)+' · 📝 Test: '+(quizPoints[student.id]||0)+' · 🌉 Oyun: '+(gamePoints[student.id]||0)+' puan';card.append(info);
- const total=document.createElement('p');const awardTotal=Object.values(awarded[student.id]||{}).reduce((n,x)=>n+Number(x||0),0);total.textContent='⭐ Ortak toplam: '+(awardTotal+(byStudent[student.id]?.completed||0)*10+(quizPoints[student.id]||0)+(gamePoints[student.id]||0))+' puan';card.append(total);
+ const total=document.createElement('p');const awardTotal=Object.values(awarded[student.id]||{}).reduce((n,x)=>n+Number(x||0),0);total.textContent='⭐ Tüm dönemlerin toplamı: '+(awardTotal+(byStudent[student.id]?.completed||0)*10+(quizPoints[student.id]||0)+(gamePoints[student.id]||0))+' puan';card.append(total);
  const detail=document.createElement('details');
  const summary=document.createElement('summary');summary.textContent='📋 Tamamlanan etkinlikleri göster';detail.append(summary);
  const done=(records||[]).filter(x=>x.student_id===student.id&&x.status==='completed');
@@ -1039,7 +1040,7 @@ window.addEventListener('pageshow',event=>{if(event.persisted)refreshReturnedStu
 async function renderStudentProfile(studentId){
  const box=$('studentProfileSummary');
  const sources=await Promise.all([
-  db.rpc('anonymous_test_leaderboard'),
+  db.rpc('anonymous_test_leaderboard'),db.rpc('league_points_v2',{p_student:studentId}),
   db.from('test_scores').select('score').eq('student_id',studentId),
   db.from('class_game_scores').select('score').eq('student_id',studentId),
   db.from('learning_awards').select('points,kind').eq('student_id',studentId),
@@ -1049,7 +1050,7 @@ async function renderStudentProfile(studentId){
   db.from('lesson_homework_submissions').select('league_points,lesson_homework_assignments!inner(student_id)').eq('lesson_homework_assignments.student_id',studentId)
  ]);
  if(me?.id!==studentId||profile?.role!=='student'||$('student').classList.contains('hidden'))return;
- const [r,t,g,a,p,,reading,homework]=sources;
+ const [r,cycle,t,g,a,p,,reading,homework]=sources;
  if(sources.some(x=>x.error)){box.textContent='Puanlar yüklenemedi. Lütfen tekrar deneyin.';return}
  box.replaceChildren();
  const myRank=(r.data||[]).find(x=>x.is_me);
@@ -1061,7 +1062,7 @@ async function renderStudentProfile(studentId){
  const readingPoints=(reading.data||[]).reduce((n,x)=>n+Number(x.score),0);
  const homeworkPoints=(homework.data||[]).reduce((n,x)=>n+Number(x.league_points||0),0);
  const computedTotal=test+games+video+narration+otherAwards+tasks+readingPoints+homeworkPoints;
- const total=myRank?Number(myRank.points):computedTotal;
+ const current=cycle.data?.[0]||{};const total=Number(current.total||0);
  const league=$('studentLeagueSummary');if(league){league.textContent='⭐ '+total+' puan · 🏆 '+(myRank?myRank.rank+'. sıra':'Sıralama bekleniyor');}
  const earnedTasks=(p.data||[]).length;
  const solvedTests=(t.data||[]).length;
@@ -1071,11 +1072,11 @@ async function renderStudentProfile(studentId){
   {icon:'📚',name:'Çalışkan Kaşif',threshold:5,value:earnedTasks,unit:'görev'},
   {icon:'🧠',name:'Test Dedektifi',threshold:1,value:solvedTests,unit:'test'},
   {icon:'🎬',name:'Video Kâşifi',threshold:1,value:watchedVideos,unit:'izleme'},
-  {icon:'⭐',name:'Yıldız Toplayıcı',threshold:50,value:total,unit:'puan'},
-  {icon:'🏆',name:'Azimli Öğrenci',threshold:150,value:total,unit:'puan'},
-  {icon:'💪',name:'Çalışkan Yıldız',threshold:300,value:total,unit:'puan'},
-  {icon:'🌠',name:'Süper Çalışkan',threshold:450,value:total,unit:'puan'},
-  {icon:'👑',name:'Galaksi Şampiyonu',threshold:600,value:total,unit:'puan'}
+  {icon:'⭐',name:'Yıldız Toplayıcı',threshold:50,value:computedTotal,unit:'puan'},
+  {icon:'🏆',name:'Azimli Öğrenci',threshold:150,value:computedTotal,unit:'puan'},
+  {icon:'💪',name:'Çalışkan Yıldız',threshold:300,value:computedTotal,unit:'puan'},
+  {icon:'🌠',name:'Süper Çalışkan',threshold:450,value:computedTotal,unit:'puan'},
+  {icon:'👑',name:'Galaksi Şampiyonu',threshold:600,value:computedTotal,unit:'puan'}
  ];
  const badgeHost=$('studentBadges');
  if(badgeHost){badgeHost.replaceChildren();
@@ -1086,10 +1087,10 @@ async function renderStudentProfile(studentId){
  }
  const welcome=document.createElement('div');welcome.className='profile-welcome';welcome.textContent='👩‍🚀 Merhaba '+profile.display_name+'! Uzay Üssüne hoş geldin. 🌟';box.append(welcome);
  const stats=document.createElement('div');stats.className='student-profile-dashboard';
- for(const [symbol,label,value] of [['⭐','Toplam yıldızım',total],['🏆','Yıldız Ligi sıram',myRank?myRank.rank+'. sıra':'Henüz belirlenmedi'],['🎯','Tamamladığım görev',(p.data||[]).length]]){
+ for(const [symbol,label,value] of [['⭐','Bu dönem yıldızlarım',total],['🏆','Yıldız Ligi sıram',myRank?myRank.rank+'. sıra':'Henüz belirlenmedi'],['🎯','Tamamladığım görev',(p.data||[]).length]]){
  const card=document.createElement('div');card.className='stat-card';const title=document.createElement('span');title.textContent=symbol+' '+label;const num=document.createElement('strong');num.textContent=String(value);card.append(title,num);stats.append(card)}
  box.append(stats);
- const breakdown=document.createElement('div');breakdown.className='profile-breakdown';breakdown.textContent='📖 Anlatım '+narration+' · 🎥 Video '+video+' · 🎯 Etkinlik '+tasks+' · 📝 Test '+test+' · 🎮 Oyun '+games+' · 📚 Okuma '+readingPoints+' · 📒 Ödev '+homeworkPoints+' · ✨ Diğer ödüller '+otherAwards+' puan';box.append(breakdown);
+ const breakdown=document.createElement('div');breakdown.className='profile-breakdown';breakdown.textContent='📖 Anlatım '+(current.narration||0)+' · 🎥 Video '+(current.video||0)+' · 🎯 Etkinlik '+(current.task||0)+' · 📝 Test '+(current.test||0)+' · 🎮 Oyun '+(current.game||0)+' · 📚 Okuma '+(current.reading||0)+' · 📒 Ödev '+(current.homework||0)+' puan';box.append(breakdown);
  if(sources.some(x=>x.error)){const w=document.createElement('p');w.textContent='Bazı puan kayıtları alınamadı; gösterilen toplam eksik olabilir.';box.append(w)}
 }
 async function studentView(){

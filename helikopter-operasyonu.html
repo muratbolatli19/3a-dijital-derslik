@@ -27,10 +27,10 @@ function reportLeague(payload){
    retry.hidden=true;
    status.textContent='Yıldız Ligi puanı kaydediliyor…';
    try{
-     const {saveLeagueScore}=await import('./yildiz-ligi-oyun-kaydi.js?v=1');
+     const {saveLeagueScore}=await import('./yildiz-ligi-oyun-kaydi.js?v=4');
      const result=await saveLeagueScore(payload);
      if(revision!==leagueRevision)return;
-     status.textContent=result.league_paused?'Bu saatlerde Yıldız Ligi puanı verilmez (22.30–07.00).':result.practice?'Alıştırma tamamlandı. Yıldız Ligi için öğrenci hesabınızla giriş yapın.':
+     status.textContent=result.legacy_period?'Önceki dönem oyunu. Bu oyun Yıldız Ligi puanı vermez.':result.league_paused?'Bu saatlerde Yıldız Ligi puanı verilmez (22.30–07.00).':result.practice?'Alıştırma tamamlandı. Yıldız Ligi için öğrenci hesabınızla giriş yapın.':
        result.already?'Bu oyundan daha önce '+result.score+' puan kazandın. Yeni puan eklenmedi.':
        'Yıldız Ligi’ne '+result.added+' puan kaydedildi.';
    }catch(err){
@@ -53,6 +53,6 @@ addEventListener('keydown',e=>{if(state!=='play')return;if(['ArrowUp','ArrowDown
 $('heli').onpointerdown=e=>{if(state!=='play'||locked)return;drag=e.pointerId;$('heli').setPointerCapture(drag);$('heli').style.transition='none'};$('heli').onpointermove=e=>{if(drag!==e.pointerId)return;let r=stage.getBoundingClientRect();$('heli').style.left=Math.max(0,Math.min(77,(e.clientX-r.left)/r.width*100-11.5))+'%';$('heli').style.top=Math.max(30,Math.min(70,(e.clientY-r.top)/r.height*100-11.5))+'%'};function release(e){if(drag!==e.pointerId)return;drag=null;$('heli').style.transition='';if(e.type==='pointercancel'){home();return}let ts=[...document.querySelectorAll('.target')],j=ts.findIndex(t=>{let r=t.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom});if(j>=0){select(j);answer()}else home()}$('heli').onpointerup=release;$('heli').onpointercancel=release;
 function tick(t){if(state==='play'){remaining=Math.max(0,remaining-(t-last)/1000);if(!remaining)finish();else $('time').textContent='◷ Süre: '+Math.ceil(remaining)+' sn'}last=t;requestAnimationFrame(tick)}question();$('overlay').hidden=true;$('feedback').textContent='Helikopteri tut ve doğru levhaya indir.';function activate(){if(state==='ready'&&$('overlay').hidden)start()}stage.addEventListener('pointerdown',activate,{capture:true});addEventListener('keydown',activate,{capture:true});requestAnimationFrame(tick);
 </script><script type="module">
-import {db} from "./yildiz-ligi-oyun-kaydi.js?v=1";
+import {db} from "./yildiz-ligi-oyun-kaydi.js?v=4";
 try{const {data:{user}}=await db.auth.getUser();if(user){const {data:p}=await db.from('profiles').select('display_name,role,active').eq('id',user.id).maybeSingle();if(p?.active&&p.role==='student'){studentName=p.display_name||'';$('student').textContent=studentName;}}}catch(e){}
 </script></html>
