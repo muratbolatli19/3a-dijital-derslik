@@ -86,10 +86,11 @@ details[open]>summary{background:#e8eeff}
 <section id="app" class="hide"><div class="panel" id="intro"><h2>📖 Önce Öğren</h2><h3 id="introTitle"></h3><div id="videoChapters"></div><div id="externalVideo"></div><div id="lessonCinema" class="lesson-cinema"><div id="cinemaArt" class="cinema-art">🚀</div><div id="cinemaCaption" class="cinema-caption">Konuyu keşfedelim!</div><div class="cinema-bar"><div id="cinemaFill"></div></div><div id="cinemaCount" class="cinema-count">Sahne 1/5</div></div><button id="cinemaPlay" type="button">▶ Anlatımı oynat</button><button id="cinemaStop" class="outline" type="button">■ Durdur</button><div id="introVisual" class="hide"></div><p id="introText" style="line-height:1.85;font-size:19px"></p><button id="introSpeak" class="outline">🔊 Konuyu dinle</button><button id="introGo">🚀 Etkinliklere başla</button></div><div id="mission" class="hide"><div class="panel"><div class="flex" style="justify-content:space-between"><div><h2 id="greet">Hoş geldin</h2><span id="lessonTitle" class="muted"></span></div><span id="counter" class="pill">Görev 1/5</span></div><div class="bar"><div id="progressbar" class="fill" style="width:0%"></div></div></div>
 <div class="panel"><h2 id="prompt"></h2><div id="task"></div><p id="feedback" role="status" aria-live="polite" class="message"></p><button id="check" class="hide">Cevabı kontrol et</button><button id="next" class="hide">Sonraki göreve geç →</button><button class="outline" id="say">🔊 Sesli anlat</button></div></div></section><p id="status"></p></main><footer>Hazırlayan: Murat Bolatlı · 3/A Dijital Derslik</footer>
 <script type="module">
+import {replayState,warnOnce} from './yildiz-ligi-tekrar.js?v=1';
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/+esm';
 const db=createClient('https://zhmkyfouskthqgrhvhqp.supabase.co','sb_publishable_YcqB4BO9knYzHk4KKLye3A_ilBb6I9u');
 const $=id=>document.getElementById(id);
-let me,profile,lesson,activities=[],idx=0,attempt=0,solved=false,selection=null,links=[],selected=[],dropMap={},stopMatchPaint=null;
+let me,profile,lesson,activities=[],idx=0,attempt=0,solved=false,selection=null,links=[],selected=[],dropMap={},stopMatchPaint=null,practiceLesson=false,completedTasks=new Set();
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function fractionShape(parts=4,filled=1,type='circle'){
  const colors=['#f46f3e','#ffe6a1'];let shapes='';
@@ -150,8 +151,16 @@ function activateCheck(test,hint){
  };
 }
 
-$('next').onclick=()=>{idx++;draw();document.querySelector('#app>.panel:last-child').scrollIntoView({behavior:'smooth',block:'start'})};
+$('next').onclick=async()=>{const next=$('next');next.disabled=true;try{idx++;await gateTask();draw();}finally{next.disabled=false;}document.querySelector('#app>.panel:last-child').scrollIntoView({behavior:'smooth',block:'start'})};
+async function gateTask(){const a=activities[idx];if(!a||profile.role!=='student'||practiceLesson)return;
+ const st=await replayState(db,'task',a.id,{student:me.id,completed:completedTasks.has(a.id)});
+ if(st.repeat)await warnOnce(lesson,a.id);
+}
 async function start(){const {data:{user},error:e}=await db.auth.getUser();if(e||!user)return;me=user;const {data:p}=await db.from('profiles').select('role,display_name,active').eq('id',user.id).maybeSingle();if(!p?.active)return;profile=p;$('locked').classList.add('hide');$('app').classList.remove('hide');$('greet').textContent='Hoş geldin, '+p.display_name+'!';const {data:lessons,error:lerr}=await db.from('lessons').select('id,title,subject,outcome,explanation,video_url,published,deleted_at').order('created_at',{ascending:false});if(lerr){$('status').textContent=lerr.message;return}const target=new URLSearchParams(location.search).get('lesson');const found=lessons?.filter(l=>!l.deleted_at).find(l=>l.id===target && (l.published || p.role==='teacher')) || (!target?lessons?.find(l=>/MAT\.3\.1\.9|kesir|çeyrek|yarım/i.test(l.outcome+' '+l.title) && (l.published || p.role==='teacher')):null);if(!found){$('prompt').textContent='Kesir dersi henüz yayınlanmadı.';return}lesson=found;
+if(p.role==='student'){
+ const st=await replayState(db,'lesson',lesson.id,{student:me.id,completed:false});practiceLesson=st.reason==='previous';
+ if(practiceLesson)await warnOnce(lesson,'previous');
+}
 async function reward(action,kind,part_key='lesson'){
  if(profile.role!=='student')return null;
  const {data:{session}}=await db.auth.getSession();if(!session)throw Error('Oturum süresi doldu. Yeniden giriş yapın.');
@@ -166,7 +175,7 @@ const {data:chapters}=await db.from('lesson_video_parts').select('id,part_number
 if(chapters?.length){
  const host=$('videoChapters');host.replaceChildren();const topicHeading=document.createElement('h3');topicHeading.textContent='🎬 '+found.subject+' · '+videoTopic(found);host.append(topicHeading);const clipName=p=>chapters.length===1?videoTopic(found):(/^(tek bölüm|\d+\.?\s*bölüm)$/i.test(p.title||'')?videoTopic(found)+' · Video '+(chapters.indexOf(p)+1):p.title||videoTopic(found));
  const player=document.createElement('div'),buttons=document.createElement('div');buttons.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin:7px 0 9px;position:sticky;top:0;z-index:3;background:#f7faff;padding:5px;border-radius:10px';host.append(buttons,player);if(chapters.length===1)buttons.hidden=true;
- function playPart(i){const part=chapters[i];player.replaceChildren();reward('start','video',part.id).catch(()=>{});[...buttons.children].forEach((b,j)=>b.style.opacity=j===i?'1':'.7');const u=new URL(part.video_url);let id=u.hostname==='youtu.be'?u.pathname.slice(1):u.hostname.endsWith('youtube.com')?u.searchParams.get('v')||u.pathname.split('/').pop():null;
+ async function playPart(i){const part=chapters[i];if(profile.role==='student'&&!practiceLesson&&completedParts.has(String(part.id)))await warnOnce(lesson,'video-'+part.id);player.replaceChildren();reward('start','video',part.id).catch(()=>{});[...buttons.children].forEach((b,j)=>b.style.opacity=j===i?'1':'.7');const u=new URL(part.video_url);let id=u.hostname==='youtu.be'?u.pathname.slice(1):u.hostname.endsWith('youtube.com')?u.searchParams.get('v')||u.pathname.split('/').pop():null;
  let media;if(id&&/^[A-Za-z0-9_-]{11}$/.test(id)){media=document.createElement('iframe');media.src='https://www.youtube-nocookie.com/embed/'+id;media.title=part.title;media.allowFullscreen=true;media.allow='encrypted-media; picture-in-picture'}else{media=document.createElement('video');media.src=u.href;media.controls=true;media.playsInline=true;media.preload='metadata'}
  media.style.cssText='display:block;width:100%;max-width:640px;max-height:360px;aspect-ratio:16/9;object-fit:contain;margin:8px auto;border:0;border-radius:14px;background:#172746';const heading=document.createElement('h4');heading.textContent=clipName(part);if(chapters.length>1)player.append(heading);player.append(media);
  const navigation=document.createElement('div');navigation.style.cssText='display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin:8px 0';
@@ -280,11 +289,11 @@ if(!activeVariant){
 function showCinemaScene(){const f=cinemaFrames[cinemaStep];$('cinemaArt').innerHTML=motionArt(found.subject,cinemaStep);$('cinemaCaption').textContent=f[1];$('cinemaCount').textContent='Sahne '+(cinemaStep+1)+'/5';$('cinemaFill').style.width=((cinemaStep+1)/5*100)+'%';const c=$('lessonCinema');c.classList.remove('next-scene');void c.offsetWidth;c.classList.add('next-scene');}
 function stopCinema(){cinemaPlaying=false;if(cinemaTimer)clearTimeout(cinemaTimer);cinemaTimer=null;if('speechSynthesis'in window)speechSynthesis.cancel();$('cinemaPlay').textContent='▶ Anlatımı oynat'}
 function nextCinema(){if(!cinemaPlaying)return;showCinemaScene();speak(cinemaFrames[cinemaStep][1]);cinemaTimer=setTimeout(()=>{if(cinemaStep<cinemaFrames.length-1){cinemaStep++;nextCinema()}else{stopCinema();reward('complete','narration').catch(e=>{$('status').textContent=e.message})}},6500)}
-$('cinemaPlay').onclick=()=>{reward('start','narration').catch(()=>{});if(cinemaPlaying){stopCinema();return}cinemaPlaying=true;cinemaStep=0;$('cinemaPlay').textContent='Ⅱ Duraklat';nextCinema()};
+$('cinemaPlay').onclick=async()=>{if(cinemaPlaying){stopCinema();return}if(profile.role==='student'&&!practiceLesson){const {data}=await db.from('learning_awards').select('kind').eq('student_id',me.id).eq('lesson_id',lesson.id).eq('kind','narration').limit(1);if(data?.length)await warnOnce(lesson,'narration')}reward('start','narration').catch(()=>{});cinemaPlaying=true;cinemaStep=0;$('cinemaPlay').textContent='Ⅱ Duraklat';nextCinema()};
 $('cinemaStop').onclick=stopCinema;
 if(cinemaFrames.length)showCinemaScene();
 $('introSpeak').onclick=()=>speak($('introText').textContent);
-$('introGo').onclick=()=>{stopCinema();$('intro').classList.add('hide');$('mission').classList.remove('hide');$('mission').scrollIntoView({behavior:'smooth',block:'start'})};
-$('gameTitle').textContent=found.subject+' · Öğrenme Görevleri';$('lessonTitle').textContent=found.title+(p.role==='teacher'?' · Öğretmen önizlemesi':'');const {data:acts,error:err}=await db.from('activities').select('id,ordinal,kind,prompt,content').eq('lesson_id',found.id).is('deleted_at',null).order('ordinal');if(err){$('status').textContent=err.message;return}activities=acts||[];if(!activities.length){$('introGo').disabled=true;$('status').textContent='Bu dersin görevleri henüz hazır değil.';return}draw();}
+$('introGo').onclick=async()=>{await gateTask();stopCinema();$('intro').classList.add('hide');$('mission').classList.remove('hide');$('mission').scrollIntoView({behavior:'smooth',block:'start'})};
+$('gameTitle').textContent=found.subject+' · Öğrenme Görevleri';$('lessonTitle').textContent=found.title+(p.role==='teacher'?' · Öğretmen önizlemesi':'');const {data:acts,error:err}=await db.from('activities').select('id,ordinal,kind,prompt,content').eq('lesson_id',found.id).is('deleted_at',null).order('ordinal');if(err){$('status').textContent=err.message;return}activities=acts||[];if(p.role==='student'&&!practiceLesson&&activities.length){const {data:rows}=await db.from('progress').select('activity_id').eq('student_id',me.id).eq('status','completed').in('activity_id',activities.map(a=>a.id));completedTasks=new Set((rows||[]).map(x=>x.activity_id))}if(!activities.length){$('introGo').disabled=true;$('status').textContent='Bu dersin görevleri henüz hazır değil.';return}draw();}
 start();
 </script></body></html>

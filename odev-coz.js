@@ -11,11 +11,11 @@ export async function demoHomeworkTest(db,ref){
  if(!test||!Array.isArray(test.questions)||!test.questions.length)throw Error('Bu test şu anda açık değil.');
  return test;
 }
-export async function homeworkReader(root,a,{back,link,loadTest,submit,active,date,initial}){
+export async function homeworkReader(root,a,{back,link,loadTest,submit,active,date,initial,practice=false}){
  const view=create(root,'section');view.className='hw-reader';
  button(view,'← Ödevlerime dön',back).className='alt';
  const h=create(view,'h3',a.title);h.tabIndex=-1;
- const due=create(view,'p','Son teslim: '+date(a.ends_at));due.className='hw-reader-due';
+ const due=create(view,'p',practice?'Alıştırma · Yıldız Ligi puanı vermez.':'Son teslim: '+date(a.ends_at));due.className='hw-reader-due';
  if(a.instructions)create(view,'p',a.instructions).className='hw-reader-note';
  h.focus();
  if(a.kind!=='online'){
@@ -25,7 +25,7 @@ export async function homeworkReader(root,a,{back,link,loadTest,submit,active,da
  }
  const status=create(view,'p','Sorular hazırlanıyor…');status.setAttribute('role','status');
  let test;
- try{test=await loadTest(a.content_ref)}catch(e){if(active()&&view.isConnected){status.textContent=e.message;button(view,'Soruları yeniden yükle',()=>{view.remove();homeworkReader(root,a,{back,link,loadTest,submit,active,date,initial})}).className='alt'}return;}
+ try{test=await loadTest(a.content_ref)}catch(e){if(active()&&view.isConnected){status.textContent=e.message;button(view,'Soruları yeniden yükle',()=>{view.remove();homeworkReader(root,a,{back,link,loadTest,submit,active,date,initial,practice})}).className='alt'}return;}
  if(!active()||!view.isConnected)return;
  const items=test.questions;
  if(items.some(q=>typeof q.prompt!=='string'||!Array.isArray(q.options)||q.options.length<2)){status.textContent='Bu testin soru biçimi açılamadı.';return}
@@ -44,20 +44,20 @@ export async function homeworkReader(root,a,{back,link,loadTest,submit,active,da
  });
  const bottom=create(form,'div');bottom.className='hw-submit-area';
  const summary=create(bottom,'p');summary.id='hw-delivery-hint';
- const delivery=create(bottom,'button','Ödevi teslim et');delivery.type='submit';delivery.setAttribute('aria-describedby',summary.id);
+ const delivery=create(bottom,'button',practice?'Alıştırmayı bitir':'Ödevi teslim et');delivery.type='submit';delivery.setAttribute('aria-describedby',summary.id);
  const feedback=create(bottom,'p');feedback.setAttribute('role','status');
  let sending=false,delivered=false;
  function paint(){
   const count=draft.filter(x=>x!==null).length;
   progress.value=count;status.textContent=count+' / '+items.length+' soru cevaplandı';
   delivery.disabled=sending||delivered||count!==items.length;
-  summary.textContent=count===items.length?'Bütün soruları cevapladın. Ödevini teslim edebilirsin.':'Teslim etmek için tüm soruları cevapla. Kalan: '+(items.length-count);
+  summary.textContent=practice?(count===items.length?'Cevapların hazır. Sonucunu görebilirsin.':'Kalan: '+(items.length-count)):count===items.length?'Bütün soruları cevapladın. Ödevini teslim edebilirsin.':'Teslim etmek için tüm soruları cevapla. Kalan: '+(items.length-count);
  }
  form.onsubmit=async e=>{
   e.preventDefault();if(delivery.disabled||!active()||!view.isConnected)return;
-  if(Date.now()>=Date.parse(a.ends_at)){feedback.textContent='Teslim süresi doldu.';return}
-  sending=true;paint();const fields=[...form.querySelectorAll('fieldset')];fields.forEach(f=>f.disabled=true);feedback.textContent='Teslim kaydediliyor…';
-  try{await submit([...draft]);delivered=true;if(view.isConnected)feedback.textContent='Ödev teslim edildi.'}
+  if(!practice&&Date.now()>=Date.parse(a.ends_at)){feedback.textContent='Teslim süresi doldu.';return}
+  sending=true;paint();const fields=[...form.querySelectorAll('fieldset')];fields.forEach(f=>f.disabled=true);feedback.textContent=practice?'Sonucun hesaplanıyor…':'Teslim kaydediliyor…';
+  try{const r=await submit([...draft]);delivered=true;if(view.isConnected)feedback.textContent=practice?r.correct+' / '+r.total+' doğru. Yıldız Ligi puanı eklenmedi.':'Ödev teslim edildi.'}
   catch(e){if(view.isConnected)feedback.textContent=e.message||'Teslim kaydedilemedi. Tekrar dene.'}
   finally{sending=false;if(!delivered)fields.forEach(f=>f.disabled=false);paint()}
  };

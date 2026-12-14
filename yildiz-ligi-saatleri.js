@@ -42,3 +42,7 @@
   setInterval(sync, 180000);
   void sync();
 })();
+
+// Check non-time-related practice eligibility independently of the night banner.
+if (/\/(?:buyuk-harf-balonu|pizza-ustasi|tehlike-radari|saglik-kalkani|yuvarlama-koprusu|kelime-galaksisi(?:-15)?|noktalama-okculuk|renkli-saat-kasifleri|maden-kasifleri|fosil-avcilari|roma-arenasinda-yeniceri|helikopter-operasyonu|sebep-sonuc-ekspresi|metin-postanesi|kronometre-sampiyonu|madde-avi|trafik-kasifleri|okuma-anlama(?:-serce|-fosil)?)\.html$/.test(location.pathname))
+ import('./yildiz-ligi-tekrar.js?v=1').then(m=>m.checkLaunch()).catch(()=>{});

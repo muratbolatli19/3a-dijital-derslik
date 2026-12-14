@@ -1,4 +1,5 @@
-import {homeworkReader} from './odev-coz.js?v=2';
+import {homeworkReader} from './odev-coz.js?v=3';
+import {acknowledge} from './yildiz-ligi-tekrar.js?v=1';
 const add=(p,t,s='')=>{const n=document.createElement(t);n.textContent=s;p.append(n);return n};
 const button=(p,s,fn,cls)=>{const b=add(p,'button',s);b.type='button';b.onclick=fn;if(cls)b.className=cls;return b};
 const fmt=new Intl.DateTimeFormat('tr-TR',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Istanbul'});
@@ -66,23 +67,32 @@ export function renderAssignedHomework(root,db,id,active,onSaved=()=>{},showEmpt
     const item=add(parent,'article');item.className='hw-assigned-row';
     const content=add(item,'div');add(content,'strong',a.subject+' · '+a.title);add(content,'small',a.done?'Teslim: '+date(a.done):'Son teslim: '+date(a.ends_at));if(a.correct!==null)add(content,'small',a.correct+' doğru · Yıldız Ligi +'+a.points+' puan');
     if(kind==='active')button(item,'Ödevi yap',()=>openTest(a),'hw-do');
-    else add(item,'span',kind==='done'?'Teslim edildi':'Süresi doldu').className='hw-badge';
+    else if(kind==='done')button(item,'Tekrar çöz',()=>openTest(a,true),'hw-do');
+    else add(item,'span','Süresi doldu').className='hw-badge';
    }
   }
   list(card,open,'active');
   if(done.length){const fold=add(card,'details');add(fold,'summary','Tamamlanan ödevler ('+done.length+')');list(fold,done,'done')}
   if(expired.length){const fold=add(card,'details');add(fold,'summary','Süresi dolan ödevler ('+expired.length+')');list(fold,expired,'expired')}
  }
- function openTest(a){
-  if(!active()||Date.now()>=Date.parse(a.ends_at))return refresh();
+ let opening=false;
+ async function openTest(a,practice=false){
+  if(!active()||(!practice&&Date.now()>=Date.parse(a.ends_at)))return refresh();
+  if(opening)return;opening=true;
+  try{
+   const {data}=practice?{data:{repeat:true}}:await db.rpc('league_homework_replay_v1',{p_assignment_id:a.id,p_action:'status'});
+   if(data?.repeat)await acknowledge();
+  }finally{opening=false}
+  if(!active())return;
   showing=a.id;body.hidden=true;reader.hidden=false;reader.replaceChildren();status.hidden=true;
-  if(!drafts.has(a.id))drafts.set(a.id,{});
+  if(!practice&&!drafts.has(a.id))drafts.set(a.id,{});
   const back=()=>{showing=false;reader.hidden=true;reader.replaceChildren();body.hidden=false;body.querySelector('button')?.focus()};
-  homeworkReader(reader,{...a,title:a.subject+' · '+a.title,kind:'online'},{back,active,date,initial:drafts.get(a.id),loadTest:async()=>{
-   let r=await db.rpc('open_lesson_homework',{p_assignment_id:a.id});
+  homeworkReader(reader,{...a,title:a.subject+' · '+a.title,kind:'online'},{back,active,date,practice,initial:practice?{}:drafts.get(a.id),loadTest:async()=>{
+   let r=practice?await db.rpc('league_homework_replay_v1',{p_assignment_id:a.id,p_action:'open'}):await db.rpc('open_lesson_homework',{p_assignment_id:a.id});
    if(r.error||!Array.isArray(r.data?.questions)||!r.data.questions.length)throw Error('Bu ödev şu anda açılamıyor.');
    return r.data;
   },submit:async answers=>{
+   if(practice){const r=await db.rpc('league_homework_replay_v1',{p_assignment_id:a.id,p_action:'grade',p_answers:answers});if(r.error||!r.data)throw Error('Alıştırma sonucu alınamadı.');return r.data;}
    let r=await db.from('lesson_homework_submissions').insert({assignment_id:a.id,answers}).select('correct_count,league_points').maybeSingle();
    if(r.error&&r.error.code!=='23505')throw Error('Ödev kaydedilemedi. Teslim süresini ve bağlantını kontrol et.');
    if(!active())return;
