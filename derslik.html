@@ -297,6 +297,7 @@ body:has(#main:not(.hidden)) .wrap{max-width:1160px!important;margin:5px auto!im
 </div><p id="status" role="status" aria-live="polite"></p>
 </main><footer>Dijital Derslik · Hazırlayan: Murat Bolatlı · Ücretsiz sürüm</footer>
 <script type="module">
+import { mountPeriodReports } from './derslik-donem-raporu.js?v=20261215';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/+esm';
 const db=createClient('https://zhmkyfouskthqgrhvhqp.supabase.co','sb_publishable_YcqB4BO9knYzHk4KKLye3A_ilBb6I9u');
 const $=id=>document.getElementById(id), msg=s=>{$('status').textContent=s};
@@ -941,50 +942,8 @@ const leagueHost=$('teacherLeague');if(leagueHost){
 
 
 const byStudent={};for(const x of records||[]){if(!byStudent[x.student_id])byStudent[x.student_id]={completed:0,attempts:0};byStudent[x.student_id].attempts++;if(x.status==='completed')byStudent[x.student_id].completed++}
-function renderTeacherReports(students,records,activityDetails,lessonDetails,tests,games,awards,readings,homeworkTotals){
- const summary=$('reportSummary'),table=$('reportTable');if(!summary||!table)return;
- summary.replaceChildren();table.replaceChildren();
- const reportFold=document.createElement('details');reportFold.className='teacher-fold';reportFold.open=false;
- const reportLabel=document.createElement('summary');reportLabel.textContent='📊 Öğrenci Raporları';reportFold.append(reportLabel);
- const missingFold=document.createElement('details');missingFold.className='teacher-fold';
- const missingLabel=document.createElement('summary');missingLabel.textContent='📌 Eksik Çalışmalar';missingFold.append(missingLabel);
- summary.append(reportFold,missingFold);reportFold.append(table);
- const published=(lessonDetails||[]).filter(x=>x.published);
- const relevant=new Map((activityDetails||[]).filter(x=>!x.deleted_at&&published.some(l=>l.id===x.lesson_id)).map(a=>[a.id,a]));
- const scoreMap=new Map(),gameMap=new Map(),awardMap=new Map();
- for(const t of tests||[])scoreMap.set(t.student_id,(scoreMap.get(t.student_id)||0)+Number(t.score||0));
- for(const g of games||[])gameMap.set(g.student_id,(gameMap.get(g.student_id)||0)+Number(g.score||0));
- for(const a of awards||[])awardMap.set(a.student_id,(awardMap.get(a.student_id)||0)+Number(a.points||0));
- const rows=(students||[]).map(person=>{
-  const done=new Set((records||[]).filter(r=>r.student_id===person.id&&r.status==='completed').map(r=>r.activity_id));
-  const valid=[...done].filter(id=>relevant.has(id));
-  const bySubject={};for(const l of published){bySubject[l.subject]??={done:0,total:0}}
-  for(const [id,a] of relevant){const l=published.find(x=>x.id===a.lesson_id);if(!l)continue;bySubject[l.subject].total++;if(done.has(id))bySubject[l.subject].done++}
-  const taskPoints=new Set((records||[]).filter(x=>x.student_id===person.id&&x.status==='completed'&&x.league_awarded_at).map(x=>x.activity_id)).size*10,homework=homeworkTotals.get(person.id)||0,total=taskPoints+homework+(scoreMap.get(person.id)||0)+(gameMap.get(person.id)||0)+(awardMap.get(person.id)||0)+(readings||[]).filter(x=>x.student_id===person.id).reduce((n,x)=>n+Number(x.score||0),0);
-  return {person,done:done.size,assigned:relevant.size,valid:valid.length,subjects:bySubject,homework,points:total}
- });
- const alerts=document.createElement('section');alerts.className='missing-task-alerts';
- const alertTitle=document.createElement('h3');alertTitle.textContent='🔔 Eksik Çalışma Uyarıları';alerts.append(alertTitle);
- const alertNote=document.createElement('p');alertNote.textContent='Yalnızca yayımlanmış derslerin etkinlikleri hesaplanır. Tamamlanmayan çalışma, öğrencinin başarısız olduğu anlamına gelmez.';alerts.append(alertNote);
- const ordered=rows.filter(x=>x.assigned>x.valid).sort((a,b)=>(b.assigned-b.valid)-(a.assigned-a.valid));
- const summaryMissing=document.createElement('strong');summaryMissing.textContent=ordered.length+' öğrenci için tamamlanmamış etkinlik bulunuyor.';alerts.append(summaryMissing);
- const list=document.createElement('div');list.className='missing-task-list';
- for(const item of ordered){
-  const entry=document.createElement('details');entry.className='missing-task-student';
-  const head=document.createElement('summary');head.textContent='📌 '+item.person.display_name+' · '+(item.assigned-item.valid)+' eksik / '+item.assigned+' etkinlik';entry.append(head);
-  for(const [subject,counts] of Object.entries(item.subjects)){if(counts.total<=counts.done)continue;const p=document.createElement('p');p.textContent=subject+': '+(counts.total-counts.done)+' eksik ('+counts.done+'/'+counts.total+' tamamlandı)';entry.append(p)}
-  list.append(entry);
- }
- if(!ordered.length){const empty=document.createElement('p');empty.textContent=relevant.size?'✅ Yayımlanmış bütün etkinlikler tamamlanmış görünüyor.':'Henüz yayımlanmış etkinlik bulunmuyor.';list.append(empty)}
- alerts.append(list);missingFold.append(alerts);
- const heading=document.createElement('p');heading.textContent=rows.length+' öğrenci · '+published.length+' yayındaki ders · '+relevant.size+' etkinlik (yayındaki derslerde)';reportFold.insertBefore(heading,table);
- const note=document.createElement('p');note.className='muted';note.textContent='Eksik görev hesabı yalnızca yayımlanmış derslerdeki etkinliklere dayanır; bu rakam resmi kazanım yeterliği değerlendirmesi değildir.';reportFold.insertBefore(note,table);
- const scroll=document.createElement('div');scroll.style.cssText='overflow-x:auto';const grid=document.createElement('table');grid.style.cssText='width:100%;border-collapse:collapse;text-align:left';const header=document.createElement('tr');
- for(const label of ['Öğrenci','Görev (tamamlanan/yayındaki)','Eksik görev','Ödev puanı','⭐ Toplam','Ders bazında durum']){const th=document.createElement('th');th.textContent=label;th.style.cssText='padding:10px;border-bottom:2px solid #bbb';header.append(th)}grid.append(header);
- for(const row of rows){const tr=document.createElement('tr');const values=[row.person.display_name,row.valid+'/'+row.assigned,String(row.assigned-row.valid),String(row.homework),String(row.points),Object.entries(row.subjects).map(([name,x])=>name+': '+x.done+'/'+x.total).join(' · ')||'Henüz yayımlanmış ders yok'];for(const value of values){const td=document.createElement('td');td.textContent=value;td.style.cssText='padding:10px;border-bottom:1px solid #ddd;vertical-align:top';tr.append(td)}grid.append(tr)}scroll.append(grid);table.append(scroll);
- const exportBtn=document.createElement('button');exportBtn.type='button';exportBtn.textContent='📥 Raporu CSV indir';exportBtn.onclick=()=>{const header=['Öğrenci','Tamamlanan','Yayındaki görev','Eksik','Ödev puanı','Puan',...new Set(rows.flatMap(x=>Object.keys(x.subjects)))];const csv=[header,...rows.map(x=>[x.person.display_name,x.valid,x.assigned,x.assigned-x.valid,x.homework,x.points,...header.slice(6).map(k=>(x.subjects[k]?.done||0)+'/'+(x.subjects[k]?.total||0))])].map(c=>c.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='3A-gelisim-raporu.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};reportFold.insertBefore(exportBtn,table);
-}
-if(studentError||progressError||testScoreError||gameScoreError||awardScoreError||readingScoreError||homeworkPointsError){const panel=$('reportSummary');if(panel)panel.textContent='⚠️ Rapor verileri yüklenemedi: '+(studentError||progressError||testScoreError||gameScoreError||awardScoreError||readingScoreError||homeworkPointsError).message;$('reportTable')?.replaceChildren()}else renderTeacherReports(students,records,activityDetails,lessonDetails,testScores,gameScores,lessonAwards,readingScores,homeworkPointTotals);
+const reportHost=$('reportSummary');$('reportTable')?.replaceChildren();
+if(reportHost){void mountPeriodReports(db,reportHost,()=>me?.id===scoreViewer&&profile?.role==='teacher');}
 const totalStudents=students?.length||0;const completeStudents=(students||[]).filter(x=>(byStudent[x.id]?.completed||0)>0).length;
 $('progressSummary').innerHTML='<div class="panel"><h3>👩‍🎓 '+totalStudents+'</h3><p>Öğrenci hesabı</p></div><div class="panel"><h3>✅ '+completeStudents+'</h3><p>Etkinliğe başlayan/tamamlayan öğrenci</p></div><div class="panel"><h3>📝 '+(records?.length||0)+'</h3><p>İlerleme kaydı</p></div>';
 $('studentList').replaceChildren();
