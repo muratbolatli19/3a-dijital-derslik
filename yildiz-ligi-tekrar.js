@@ -55,7 +55,7 @@ const routes={
  'kelime-galaksisi-15.html':'tr-kelime-galaksisi-15-v1','fosil-avcilari.html':'fosil-avcilari','roma-arenasinda-yeniceri.html':'mat-roma-yeniceri-v1',
  'helikopter-operasyonu.html':'hb-trafik-helikopter-v1','sebep-sonuc-ekspresi.html':'tr-sebep-sonuc-ekspresi-v1','metin-postanesi.html':'tr-metin-postanesi-seyirce-v1',
  'kronometre-sampiyonu.html':'mat-kronometre-sampiyonu-v1','madde-avi.html':'fen-madde-avi-v1','trafik-kasifleri.html':'hb-trafik-kasifleri-seyirce-v1',
- 'okuma-anlama.html':['reading','kayip-anahtar-1'],'okuma-anlama-serce.html':['reading','kucuk-serce-1'],'okuma-anlama-fosil.html':['reading','fosil-1']
+ 'okuma-anlama.html':['reading','kayip-anahtar-1'],'okuma-anlama-serce.html':['reading','kucuk-serce-1'],'okuma-anlama-fosil.html':['reading','fosil-1'],'okuma-anlama-uzunluk.html':['reading','pano-otuz-santimetre-1-kampanya-202612']
 };
 export async function checkLaunch(){
  const route=routes[location.pathname.split('/').at(-1)];
@@ -77,7 +77,7 @@ export async function checkLaunch(){
  // Hold the first Start control while the practice check is pending.
  document.addEventListener('click',async e=>{
   const b=e.target.closest?.('button');if(!b||pass||b.disabled)return;
-  const again=kind==='game'&&(/^(again|replay|restart)$/i.test(b.id)||b.classList.contains('again')||/^(yeniden oyna|tekrar oyna|yeni rotaya çık)[.\s]*$/i.test(b.textContent.trim()));
+  const again=(kind==='reading'&&b.id==='speedReset')||(kind==='game'&&(/^(again|replay|restart)$/i.test(b.id)||b.classList.contains('again')||/^(yeniden oyna|tekrar oyna|yeni rotaya çık)[.\s]*$/i.test(b.textContent.trim())));
   const start=/^(start|play|speedStart)$/i.test(b.id)||/^(oyuna başla|rotaya başla|başla)[.\s]*$/i.test(b.textContent.trim());
   if(!again&&!(booting&&start))return;
   e.preventDefault();e.stopImmediatePropagation();if(busy)return;busy=true;
