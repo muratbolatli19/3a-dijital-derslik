@@ -83,7 +83,7 @@ details[open]>summary{background:#e8eeff}
 </style><script defer src="yildiz-ligi-saatleri.js?v=1"></script></head>
 <body><header><div class="pill">🚀 Dijital Derslik Uzay Görevi</div><h1 id="gameTitle">Öğrenme Görevleri</h1><div>Özel Süleymaniye Okulları Seyrice İlkokulu · Öğretmen: Murat Bolatlı</div><p><a href="derslik.html">← Dersliğe dön</a></p></header>
 <main><section class="panel" id="locked"><h2>Öğrenci hesabıyla giriş yapın</h2><p>Görevlerin sonuçları yalnızca yetkili öğrenci hesabına kaydedilir. Öğretmen hesabı bu sayfayı önizleyebilir.</p><button id="goLogin">Giriş ekranına git</button></section>
-<section id="app" class="hide"><div class="panel" id="intro"><h2>📖 Önce Öğren</h2><h3 id="introTitle"></h3><div id="videoChapters"></div><div id="externalVideo"></div><div id="lessonCinema" class="lesson-cinema"><div id="cinemaArt" class="cinema-art">🚀</div><div id="cinemaCaption" class="cinema-caption">Konuyu keşfedelim!</div><div class="cinema-bar"><div id="cinemaFill"></div></div><div id="cinemaCount" class="cinema-count">Sahne 1/5</div></div><button id="cinemaPlay" type="button">▶ Anlatımı oynat</button><button id="cinemaStop" class="outline" type="button">■ Durdur</button><div id="introVisual" class="hide"></div><p id="introText" style="line-height:1.85;font-size:19px"></p><button id="introSpeak" class="outline">🔊 Konuyu dinle</button><button id="introGo">🚀 Etkinliklere başla</button></div><div id="mission" class="hide"><div class="panel"><div class="flex" style="justify-content:space-between"><div><h2 id="greet">Hoş geldin</h2><span id="lessonTitle" class="muted"></span></div><span id="counter" class="pill">Görev 1/5</span></div><div class="bar"><div id="progressbar" class="fill" style="width:0%"></div></div></div>
+<section id="app" class="hide"><div class="panel" id="intro"><h2>📖 Önce Öğren</h2><h3 id="introTitle"></h3><div id="videoChapters"></div><div id="externalVideo"></div><div id="lessonCinema" class="lesson-cinema"><div id="cinemaArt" class="cinema-art">🚀</div><div id="cinemaCaption" class="cinema-caption">Konuyu keşfedelim!</div><div class="cinema-bar"><div id="cinemaFill"></div></div><div id="cinemaCount" class="cinema-count">Sahne 1/5</div></div><button id="cinemaPlay" type="button">▶ Anlatımı oynat</button><button id="cinemaStop" class="outline" type="button">■ Durdur</button><div id="introVisual" class="hide"></div><div id="introText" style="line-height:1.7;font-size:clamp(16px,2.6vw,19px);overflow-wrap:anywhere"></div><button id="introSpeak" class="outline">🔊 Konuyu dinle</button><button id="introGo">🚀 Etkinliklere başla</button></div><div id="mission" class="hide"><div class="panel"><div class="flex" style="justify-content:space-between"><div><h2 id="greet">Hoş geldin</h2><span id="lessonTitle" class="muted"></span></div><span id="counter" class="pill">Görev 1/5</span></div><div class="bar"><div id="progressbar" class="fill" style="width:0%"></div></div></div>
 <div class="panel"><h2 id="prompt"></h2><div id="task"></div><p id="feedback" role="status" aria-live="polite" class="message"></p><button id="check" class="hide">Cevabı kontrol et</button><button id="next" class="hide">Sonraki göreve geç →</button><button class="outline" id="say">🔊 Sesli anlat</button></div></div></section><p id="status"></p></main><footer>Hazırlayan: Murat Bolatlı · 3/A Dijital Derslik</footer>
 <script type="module">
 import {replayState,warnOnce} from './yildiz-ligi-tekrar.js?v=1';
@@ -203,7 +203,7 @@ if(found.video_url){
  box.append(wrap);
  }catch(e){console.warn('Geçersiz video bağlantısı')}
 }
-$('introText').textContent=found.explanation||'Konu anlatımı henüz hazırlanmadı.';
+
 // Konu anlatımı ders adına değil, öğrenme çıktısına göre seçilir.
 // Böylece yeni bir haftanın kazanımı önceki haftanın sahnelerini kullanamaz.
 const lessonText=(found.title||'')+' '+(found.outcome||'');
@@ -253,12 +253,32 @@ if(found.subject==='Matematik')topic=hasTopic(/zaman olcu|olus sure|surelerini t
 else if(found.subject==='Türkçe')topic=hasTopic(/es anlam|z[ıi]t anlam/)?'synonyms':hasTopic(/noktalama|virgul|unlem|soru isareti/)?'punctuation':hasTopic(/buyuk harf|ozel ad/)?'capitals':null;
 else if(found.subject==='Fen Bilimleri')topic=hasTopic(/fosil/)?'fossils':hasTopic(/kayac|maden|mineral|fb\.3\.3\.1/)?'rocks':hasTopic(/cevrelerini|algilama|duyu|fb\.3\.2\.2/)?'senses':null;
 else if(found.subject==='Hayat Bilgisi')topic=hasTopic(/trafik/)?'traffic':hasTopic(/guvenli|tehdit|hb\.3\.2\.2/)?'safety':hasTopic(/saglig|saglik|hb\.3\.2\.1/)?'health':null;
-const weeklyVariants={"07601e4b-a384-4c6d-b0d7-8e383f45cc39":{"visual":"⏱️ Tahmin et → Ölç → Karşılaştır","frames":[["⏱️","Süre tahmini, bir olayın ne kadar süreceğini ölçmeden önce yaklaşık olarak söylemektir."],["👏","Bir kez el çırpmak yaklaşık bir saniye sürer. Kısa olayları saniyeyle karşılaştırabiliriz."],["📖","Bir sayfa okumak birkaç dakika sürebilir. Bir dersin süresi ise onlarca dakikadır."],["🚌","Okula yolculuk süresini tahmin ederken uzaklığı ve ulaşım biçimini düşünürüz."],["🎯","Bir etkinliği 10 dakika tahmin edip 12 dakika ölçtüysek tahminimiz 2 dakika eksiktir. Tahminimizi ölçerek kontrol ederiz."]]},"d47a8aef-6620-4325-9ca9-fd69ab9e7abe":{"visual":"🚦 Fark et → Düşün → Güvenli davran","frames":[["🚸","Okul çevresinde okul geçidi levhası sürücüleri çocukların geçebileceği konusunda uyarır."],["🚶","Park etmiş araçların arasından yola çıkmak tehlikelidir; sürücüler bizi göremeyebilir."],["🚦","Yaya ışığı yeşil olsa bile araçların durduğunu kontrol ederek geçeriz."],["🚌","Servis tamamen durmadan ayağa kalkmayız; güvenli yerde ineriz."],["🛡️","Trafikte acele etmek yerine güvenli geçişi seçmek hem bizi hem başkalarını korur."]]},"8f1fb0cc-801c-4799-bb76-1950cba18f2f":{"visual":"❓ Neden oldu? → Ne oldu?","frames":[["💡","Bir olayın gerçekleşme nedeni sebep, ortaya çıkan durum sonuçtur."],["🌧️","Yağmur yağdığı için sokak ıslandı. Yağmur sebep, ıslanma sonuçtur."],["🌱","Çiçek susuz kaldığından soldu. Neden soldu sorusunun cevabı sebebi gösterir."],["🧤","Hava soğudu, bu yüzden eldiven taktık. Bu yüzden sözü sonucu bildirir."],["📚","Kitap almak için kütüphaneye gitmek amaç bildirir. Sebep ile amacı birbirinden ayırırız."]]},"39745771-91c9-471a-9804-a5435056205e":{"visual":"🧊 Katı · 💧 Sıvı · 🎈 Gaz","frames":[["🧊","Maddeleri katı, sıvı ve gaz olarak sınıflandırırız."],["🪵","Tahta ve silgi gibi katılar kendi biçimlerini korur."],["💧","Su ve zeytinyağı gibi sıvılar akar ve kabın biçimini alır."],["🎈","Hava bir gazdır. Gazlar yer kaplar ve bulundukları alanı doldurur."],["🔎","Bir maddeyi sınıflandırırken biçimini koruyup korumadığına ve nasıl yayıldığına bakarız."]]}};
+const weeklyVariants={"76a7a62e-0d8e-4ffc-aa32-a10557c9cdff":{"visual":"🏠 Aile ↔ 🏫 Okul ↔ 🌳 Mahalle","frames":[["🏠","Ailede birbirimizi dinler ve sorumlulukları paylaşırız. Toplum, farklı ailelerin ve bireylerin birlikte yaşadığı daha geniş bir bütündür."],["💬","Evde söz kesmeden dinlemeyi öğrenen biri sınıfta arkadaşına konuşma sırası verir. Böylece okulda herkes kendini rahatça ifade eder."],["📚","Okullar, parklar ve kütüphaneler ailelere destek olur. Aileler de bu ortak alanları temiz tutarak topluma katkıda bulunur."],["🍎","Paylaşım Sofrası’nda aileler ihtiyaç kadar ikram hazırlar. Sınıfta ikramlar paylaşılır ve yiyeceklerin boşa gitmesi önlenir."],["💡","Şimdi sen düşün: Evde öğrendiğin bir davranış, okulunda ya da mahallende kime ve nasıl yarar sağlar?"]]},"07601e4b-a384-4c6d-b0d7-8e383f45cc39":{"visual":"⏱️ Tahmin et → Ölç → Karşılaştır","frames":[["⏱️","Süre tahmini, bir olayın ne kadar süreceğini ölçmeden önce yaklaşık olarak söylemektir."],["👏","Bir kez el çırpmak yaklaşık bir saniye sürer. Kısa olayları saniyeyle karşılaştırabiliriz."],["📖","Bir sayfa okumak birkaç dakika sürebilir. Bir dersin süresi ise onlarca dakikadır."],["🚌","Okula yolculuk süresini tahmin ederken uzaklığı ve ulaşım biçimini düşünürüz."],["🎯","Bir etkinliği 10 dakika tahmin edip 12 dakika ölçtüysek tahminimiz 2 dakika eksiktir. Tahminimizi ölçerek kontrol ederiz."]]},"d47a8aef-6620-4325-9ca9-fd69ab9e7abe":{"visual":"🚦 Fark et → Düşün → Güvenli davran","frames":[["🚸","Okul çevresinde okul geçidi levhası sürücüleri çocukların geçebileceği konusunda uyarır."],["🚶","Park etmiş araçların arasından yola çıkmak tehlikelidir; sürücüler bizi göremeyebilir."],["🚦","Yaya ışığı yeşil olsa bile araçların durduğunu kontrol ederek geçeriz."],["🚌","Servis tamamen durmadan ayağa kalkmayız; güvenli yerde ineriz."],["🛡️","Trafikte acele etmek yerine güvenli geçişi seçmek hem bizi hem başkalarını korur."]]},"8f1fb0cc-801c-4799-bb76-1950cba18f2f":{"visual":"❓ Neden oldu? → Ne oldu?","frames":[["💡","Bir olayın gerçekleşme nedeni sebep, ortaya çıkan durum sonuçtur."],["🌧️","Yağmur yağdığı için sokak ıslandı. Yağmur sebep, ıslanma sonuçtur."],["🌱","Çiçek susuz kaldığından soldu. Neden soldu sorusunun cevabı sebebi gösterir."],["🧤","Hava soğudu, bu yüzden eldiven taktık. Bu yüzden sözü sonucu bildirir."],["📚","Kitap almak için kütüphaneye gitmek amaç bildirir. Sebep ile amacı birbirinden ayırırız."]]},"39745771-91c9-471a-9804-a5435056205e":{"visual":"🧊 Katı · 💧 Sıvı · 🎈 Gaz","frames":[["🧊","Maddeleri katı, sıvı ve gaz olarak sınıflandırırız."],["🪵","Tahta ve silgi gibi katılar kendi biçimlerini korur."],["💧","Su ve zeytinyağı gibi sıvılar akar ve kabın biçimini alır."],["🎈","Hava bir gazdır. Gazlar yer kaplar ve bulundukları alanı doldurur."],["🔎","Bir maddeyi sınıflandırırken biçimini koruyup korumadığına ve nasıl yayıldığına bakarız."]]}};
 const activeVariant=weeklyVariants[found.id]||(topic?variants[topic]:null);
-$('introVisual').textContent=activeVariant?.visual||'📖 Bu kazanım için konu anlatımı hazırlanıyor.';
+$('introVisual').textContent=activeVariant?.visual||'';
 $('introVisual').style.cssText='font-size:clamp(25px,4vw,45px);text-align:center;padding:18px;background:linear-gradient(110deg,#fff4c5,#dff8ff);border-radius:18px';
 const cinemaFrames=activeVariant?.frames||[];
-if(activeVariant)$('introText').textContent=cinemaFrames.map(f=>f[1]).join(' ');
+const lessonExplanation=String(found.explanation||'').trim();
+const familyLesson=found.id==='76a7a62e-0d8e-4ffc-aa32-a10557c9cdff';
+const readAloud=familyLesson?(lessonExplanation||cinemaFrames.map(f=>f[1]).join(' ')):(activeVariant?cinemaFrames.map(f=>f[1]).join(' '):lessonExplanation);
+const introText=$('introText');
+const paragraphs=readAloud.split(/\r?\n\s*\r?\n/).filter(x=>x.trim());
+if(!paragraphs.length)introText.textContent='Konu anlatımı henüz hazırlanmadı.';
+paragraphs.forEach((block,i)=>{
+ const card=document.createElement('section');
+ card.style.cssText='margin:12px 0;padding:12px 16px;border-radius:14px;background:#f5f9ff;border-left:4px solid #777dea';
+ const lines=block.trim().split(/\r?\n/);
+ if(familyLesson&&lines.length>1){
+  const title=document.createElement('h4');
+  title.style.cssText='margin:0 0 6px;color:#273b74;font-size:1.12em';
+  title.textContent=(cinemaFrames[i]?.[0]||'📘')+' '+lines.shift();
+  card.append(title);
+ }
+ const p=document.createElement('p');
+ p.style.cssText='margin:0;white-space:pre-line;color:#24345c';
+ p.textContent=lines.join('\n');
+ card.append(p);introText.append(card);
+});
 let cinemaTimer=null,cinemaStep=0,cinemaPlaying=false;
 function clockArt(stage){
  const readings=[[3,0],[3,0],[8,30],[10,15],[7,0]];
@@ -284,7 +304,6 @@ if(!activeVariant){
  $('lessonCinema').classList.add('hide');
  $('cinemaPlay').classList.add('hide');
  $('cinemaStop').classList.add('hide');
- $('introVisual').classList.remove('hide');
 }
 function showCinemaScene(){const f=cinemaFrames[cinemaStep];$('cinemaArt').innerHTML=motionArt(found.subject,cinemaStep);$('cinemaCaption').textContent=f[1];$('cinemaCount').textContent='Sahne '+(cinemaStep+1)+'/5';$('cinemaFill').style.width=((cinemaStep+1)/5*100)+'%';const c=$('lessonCinema');c.classList.remove('next-scene');void c.offsetWidth;c.classList.add('next-scene');}
 function stopCinema(){cinemaPlaying=false;if(cinemaTimer)clearTimeout(cinemaTimer);cinemaTimer=null;if('speechSynthesis'in window)speechSynthesis.cancel();$('cinemaPlay').textContent='▶ Anlatımı oynat'}
@@ -292,7 +311,7 @@ function nextCinema(){if(!cinemaPlaying)return;showCinemaScene();speak(cinemaFra
 $('cinemaPlay').onclick=async()=>{if(cinemaPlaying){stopCinema();return}if(profile.role==='student'&&!practiceLesson){const {data}=await db.from('learning_awards').select('kind').eq('student_id',me.id).eq('lesson_id',lesson.id).eq('kind','narration').limit(1);if(data?.length)await warnOnce(lesson,'narration')}reward('start','narration').catch(()=>{});cinemaPlaying=true;cinemaStep=0;$('cinemaPlay').textContent='Ⅱ Duraklat';nextCinema()};
 $('cinemaStop').onclick=stopCinema;
 if(cinemaFrames.length)showCinemaScene();
-$('introSpeak').onclick=()=>speak($('introText').textContent);
+$('introSpeak').onclick=()=>speak(readAloud);
 $('introGo').onclick=async()=>{await gateTask();stopCinema();$('intro').classList.add('hide');$('mission').classList.remove('hide');$('mission').scrollIntoView({behavior:'smooth',block:'start'})};
 $('gameTitle').textContent=found.subject+' · Öğrenme Görevleri';$('lessonTitle').textContent=found.title+(p.role==='teacher'?' · Öğretmen önizlemesi':'');const {data:acts,error:err}=await db.from('activities').select('id,ordinal,kind,prompt,content').eq('lesson_id',found.id).is('deleted_at',null).order('ordinal');if(err){$('status').textContent=err.message;return}activities=acts||[];if(p.role==='student'&&!practiceLesson&&activities.length){const {data:rows}=await db.from('progress').select('activity_id').eq('student_id',me.id).eq('status','completed').in('activity_id',activities.map(a=>a.id));completedTasks=new Set((rows||[]).map(x=>x.activity_id))}if(!activities.length){$('introGo').disabled=true;$('status').textContent='Bu dersin görevleri henüz hazır değil.';return}draw();}
 start();
