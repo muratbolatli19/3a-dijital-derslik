@@ -89,35 +89,72 @@ const symbols=['’','–','—',':'], labels=['kesme işareti','kısa çizgi','
 const $=id=>document.getElementById(id), canvas=$('fx'), court=$('court'), ctx=canvas.getContext('2d'), targets=[...document.querySelectorAll('.target')], ball=$('ball'), athlete=$('athlete');
 let round=0, points=0, mistakes=0, picked=-1, doing=false, resolved=false, active=false, sound=true, drag=null, frame=0, token=0, name='', audio=null;
 const GAME_ID='tr-noktalama-kupasi-v1', preview=new URLSearchParams(location.search).get('preview')==='1';
-let firstAnswers=[], savedRound=null, saving=false, accountName='';
-const gameModules=(preview||location.protocol==='file:')?Promise.resolve(null):import('./yildiz-ligi-oyun-kaydi.js?v=4').catch(e=>{console.error('Noktalama Kupası lig bağlantısı:',e);return null;});
-const account=gameModules.then(async m=>{
- if(!m)return null;
- const {data:{user},error}=await m.db.auth.getUser();
- if(error||!user)return null;
- const {data:p}=await m.db.from('profiles').select('display_name,role,active').eq('id',user.id).maybeSingle();
- if(!p?.active||p.role!=='student')return null;
+let firstAnswers=[], savedRound=null, saving=false, accountName='', roundOwner=null, unresolvedSave=false, starting=false;
+const practiceOnly=preview||location.protocol==='file:';
+let modulePromise=null, importAttempts=0;
+function gameModule(){
+ if(practiceOnly)return Promise.resolve(null);
+ if(!modulePromise){
+  const suffix=importAttempts++===0?'':'&retry='+Date.now();
+  modulePromise=import('./yildiz-ligi-oyun-kaydi.js?v=5'+suffix).catch(e=>{modulePromise=null;throw e});
+ }
+ return modulePromise;
+}
+async function studentAccount(){
+ const m=await gameModule();if(!m)return null;
+ const {data:{session},error:sessionError}=await m.db.auth.getSession();
+ if(sessionError)throw sessionError;if(!session)return null;
+ const {data:{user},error}=await m.db.auth.getUser();if(error)throw error;
+ if(!user)return null;
+ const {data:p,error:profileError}=await m.db.from('profiles').select('display_name,role,active').eq('id',user.id).maybeSingle();
+ if(profileError)throw profileError;if(!p?.active||p.role!=='student')return null;
  return {id:user.id,name:String(p.display_name||'').trim().split(/\s+/)[0].slice(0,24)};
-}).catch(()=>null);
-account.then(p=>{accountName=p?.name||'';name=accountName;if(!p)$('leagueStart').textContent=preview?'Öğretmen önizlemesi · Lige puan yazılmaz.':'Alıştırma modu · Lig puanı için öğrenci hesabıyla giriş yap.';});
-async function saveFinished(){
- if(!savedRound||saving)return;const packet=savedRound; const net=$('leagueResult'),retry=$('retryLeague');saving=true;retry.hidden=true;$('restart').disabled=true;
+}
+const pendingKey=p=>'derslik:pending-score:v1:'+GAME_ID+':'+p.id;
+function rememberPending(){
+ if(!roundOwner||!savedRound||practiceOnly)return;
+ try{sessionStorage.setItem(pendingKey(roundOwner),JSON.stringify({game_id:GAME_ID,answers:savedRound.answers,misses:mistakes}))}catch{}
+}
+function forgetPending(){if(!roundOwner)return;try{sessionStorage.removeItem(pendingKey(roundOwner))}catch{}}
+function restorePending(p){
+ if(!p||practiceOnly||active||savedRound)return false;
  try{
-  if(preview||location.protocol==='file:'){net.textContent='Alıştırma bitti. Yıldız Ligi kaydı yapılmadı.';return}
-  const m=await gameModules,p=await account;
-  if(!m){throw Error('Bağlantı kurulamadı');}
-  if(!p){net.textContent='Alıştırma tamamlandı. Yıldız Ligi için aktif öğrenci oturumu açın.';return}
-  const {data:{user}}=await m.db.auth.getUser();if(user?.id!==p.id){net.textContent='Oturum değişti. Puan kaydetmek için yeniden giriş yapın.';return}
+  const v=JSON.parse(sessionStorage.getItem(pendingKey(p))||'null');
+  if(!v||v.game_id!==GAME_ID||!Array.isArray(v.answers)||v.answers.length!==Q.length||v.answers.some(x=>!Number.isInteger(x)||x<0||x>3))return false;
+  roundOwner=p;accountName=name=p.name;round=14;firstAnswers=v.answers.slice();points=Q.reduce((sum,q,i)=>sum+(firstAnswers[i]===q[1]?10:0),0);
+  mistakes=Math.max(Q.length-points/10,Number.isSafeInteger(v.misses)&&v.misses>=0?v.misses:0);
+  savedRound={game_id:GAME_ID,answers:firstAnswers.slice()};unresolvedSave=true;
+  $('start').hidden=true;$('finish').hidden=false;$('winner').textContent=name?'Tebrikler, '+name+'!':'Tebrikler!';
+  $('endStats').textContent=points+' / 150 puan';$('endAttempts').textContent='Toplam atış hatası: '+mistakes;
+  $('leagueResult').textContent='Tamamlanmış oyunun kaydı bekliyor. Puanı yeniden kaydedebilirsin.';$('retryLeague').hidden=false;$('restart').disabled=true;stats();return true;
+ }catch{return false}
+}
+function showAccount(p){
+ accountName=p?.name||'';name=accountName;
+ $('leagueStart').textContent=p?'Yıldız Ligi puanı ilk tamamlamada kaydedilir.':practiceOnly?'Önizleme · Lige puan yazılmaz.':'Alıştırma modu · Lig puanı için öğrenci hesabıyla giriş yap.';
+}
+$('startBtn').disabled=true;
+studentAccount().then(p=>{showAccount(p);restorePending(p)}).catch(()=>{$('leagueStart').textContent='Derslik bağlantısı kurulamadı. Başla düğmesiyle tekrar dene.'}).finally(()=>{$('startBtn').disabled=false;});
+async function saveFinished(){
+ if(!savedRound||saving)return;
+ const packet=savedRound,net=$('leagueResult'),retry=$('retryLeague');
+ saving=true;retry.hidden=true;$('restart').disabled=true;
+ try{
+  if(practiceOnly||!roundOwner){net.textContent=practiceOnly?'Alıştırma bitti. Yıldız Ligi kaydı yapılmadı.':'Alıştırma tamamlandı. Yıldız Ligi puanı için aktif öğrenci hesabıyla giriş yap.';return}
+  unresolvedSave=true;rememberPending();
+  const m=await gameModule(),p=await studentAccount();
+  if(!m||!p||p.id!==roundOwner.id)throw Error('Öğrenci oturumu değişti veya kapandı');
   net.textContent='Yıldız Ligi puanı kontrol ediliyor…';
   let timer;const out=await Promise.race([m.saveLeagueScore(packet),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Bağlantı zaman aşımı')),14000)})]).finally(()=>clearTimeout(timer));
   if(packet!==savedRound)return;
+  if(out.practice)throw Error('Öğrenci oturumu kapandı');
   if(out.league_paused)net.textContent='22.30–07.00 arasında Yıldız Ligi puanı verilmez. Puan saatlerinde tekrar oynayabilirsin.';
   else if(out.legacy_period)net.textContent='Bu oyundan şu anda Yıldız Ligi puanı alınamıyor.';
   else if(out.already)net.textContent='Bu oyundan daha önce '+out.score+' puan kaydedildi. Tekrar oynadığında yeni puan eklenmez.';
-  else if(out.practice)net.textContent='Alıştırma tamamlandı. Yıldız Ligi için öğrenci oturumu gerekir.';
   else net.textContent='Yıldız Ligi’ne '+out.added+' puan kaydedildi.';
- }catch{if(packet===savedRound){net.textContent='Puan henüz kaydedilemedi. Bağlantıyı kontrol edip yeniden deneyin.';retry.hidden=false;}}
- finally{saving=false;$('restart').disabled=false;}
+  forgetPending();unresolvedSave=false;
+ }catch(e){if(packet===savedRound){console.error('Noktalama Kupası lig kaydı:',e);net.textContent='Puan kaydı bekliyor. Sonucun bu sekmede korunuyor; kendi öğrenci hesabınla bağlantıyı kontrol edip yeniden kaydet.';retry.hidden=false;}}
+ finally{saving=false;$('restart').disabled=unresolvedSave;}
 }
 $('retryLeague').onclick=saveFinished;
 const escape=s=>String(s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
@@ -141,8 +178,17 @@ function particles(x,y,good,ms){let n=good?14:7;const t=ms/450;for(let j=0;j<n;j
 function hit(i){if(!active||doing||resolved||i<0||i>3)return;select(i);if(firstAnswers[round]===undefined)firstAnswers[round]=i;unlock();const id=++token;doing=true;frame&&cancelAnimationFrame(frame);clear();const a=center(ball), b=center(targets[i].querySelector('.disk'));ball.hidden=true;targets.forEach(t=>t.disabled=true);$('hitBtn').disabled=true;setPose(1);feedback('🎾 Vuruş yapılıyor…');const speed=matchMedia('(prefers-reduced-motion:reduce)').matches?0.55:1;
 setTimeout(()=>{if(id!==token)return;setPose(2);soundHit('hit');const t0=performance.now(),duration=780*speed;const r0=Math.max(7,parseFloat(getComputedStyle(ball).width)/2||Math.min(14,H()*.0275)),r1=Math.max(2.5,r0*.34);
 const fly=now=>{if(id!==token)return;clear();let t=Math.min(1,(now-t0)/duration),x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t-Math.sin(Math.PI*t)*H()*.22;drawBall(x,y,r0+(r1-r0)*t);if(t<1){frame=requestAnimationFrame(fly);return}const good=Q[round][1]===i;soundHit('target');targets[i].classList.remove('aim');targets[i].classList.add(good?'hit':'miss');const impactStart=performance.now();const impact=now2=>{if(id!==token)return;clear();const elapsed=now2-impactStart;if(elapsed<420*speed){particles(b.x,b.y,good,elapsed/speed);frame=requestAnimationFrame(impact)}else{clear();targets[i].classList.remove('hit','miss');setPose(0);doing=false;picked=-1;if(good){const gain=firstAnswers[round]===Q[round][1]?10:0;points+=gain;resolved=true;render(true);feedback((name?'Tebrikler, '+name+'!':'Tebrikler!')+(gain?' +10 puan. ':' Doğruyu buldun! ')+Q[round][2],'ok');say(name?'Tebrikler, '+name+'!':'Tebrikler!');$('next').focus({preventScroll:true})}else{mistakes++;render();feedback('Tekrar dene! Bu işaret burada uygun değil.','no');say('Tekrar dene!')}}};frame=requestAnimationFrame(impact)};frame=requestAnimationFrame(fly)},150*speed)}
-function setNext(){if(!resolved)return;token++;if('speechSynthesis'in window)speechSynthesis.cancel();clear();if(round===14){active=false;$('finish').hidden=false;$('winner').textContent=name?'Tebrikler, '+name+'!':'Tebrikler!';$('endStats').textContent=points+' / 150 puan';$('endAttempts').textContent='Toplam atış hatası: '+mistakes;say('Tebrikler! Noktalama Kupası senin!');savedRound={game_id:GAME_ID,answers:firstAnswers.slice()};saveFinished();return}round++;resolved=false;render();feedback('🎾 Raketi yönlendir, topa vur!')}
-function begin(){token++;frame&&cancelAnimationFrame(frame);clear();unlock();name=accountName;firstAnswers=[];savedRound=null;$('leagueResult').textContent='';$('retryLeague').hidden=true;round=points=mistakes=0;picked=-1;doing=resolved=false;active=true;setPose(0);$('start').hidden=true;$('finish').hidden=true;render();feedback('🎾 Topu hedefe sürükle veya hedefe dokun.')}
+function setNext(){if(!resolved)return;token++;if('speechSynthesis'in window)speechSynthesis.cancel();clear();if(round===14){active=false;$('finish').hidden=false;$('winner').textContent=name?'Tebrikler, '+name+'!':'Tebrikler!';$('endStats').textContent=points+' / 150 puan';$('endAttempts').textContent='Toplam atış hatası: '+mistakes;say('Tebrikler! Noktalama Kupası senin!');savedRound={game_id:GAME_ID,answers:firstAnswers.slice()};if(roundOwner){unresolvedSave=true;rememberPending();}saveFinished();return}round++;resolved=false;render();feedback('🎾 Raketi yönlendir, topa vur!')}
+async function begin(){
+ if(starting||saving||unresolvedSave)return;starting=true;unlock();$('startBtn').disabled=true;
+ try{
+  const p=await studentAccount();showAccount(p);
+  if(restorePending(p))return;
+  roundOwner=p;
+  token++;frame&&cancelAnimationFrame(frame);clear();name=accountName;firstAnswers=[];savedRound=null;$('leagueResult').textContent='';$('retryLeague').hidden=true;round=points=mistakes=0;picked=-1;doing=resolved=false;active=true;setPose(0);$('start').hidden=true;$('finish').hidden=true;render();feedback('🎾 Topu hedefe sürükle veya hedefe dokun.')
+ }catch{ $('start').hidden=false;$('finish').hidden=true;$('leagueStart').textContent='Derslik bağlantısı kurulamadı. Oyuna başlamadan yeniden dene.';}
+ finally{starting=false;$('startBtn').disabled=false;}
+}
 targets.forEach((t,i)=>t.addEventListener('click',()=>hit(i)));
 $('hitBtn').addEventListener('click',()=>hit(picked));
 $('next').addEventListener('click',setNext);
