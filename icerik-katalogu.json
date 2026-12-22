@@ -10,6 +10,38 @@
   ],
   "items": [
     {
+      "id": "hb-mahalle-kasifleri-v1",
+      "kind": "game",
+      "subject": "Hayat Bilgisi",
+      "title": "🏡 Mahalle Kaşifleri: Paylaşım Sofrası",
+      "description": "4 durak · Ev, servis, okul ve Paylaşım Sofrası · İlk doğru yanıt başına 10 puan (en çok 40)",
+      "learning_outcome": "HB.3.3.1 Aile ve toplum arasındaki ilişkiyi açıklayabilme",
+      "url": "mahalle-kasifleri.html?v=20261222",
+      "version": 1,
+      "visibility": "shared",
+      "published": true,
+      "score_policy": {
+        "correct": 10,
+        "wrong": 0
+      }
+    },
+    {
+      "id": "hb-dogruyu-vur-v1",
+      "kind": "game",
+      "subject": "Hayat Bilgisi",
+      "title": "🎯 Doğruyu Vur",
+      "description": "15 görev · Doğru seçeneğe nişan al, oyun topunu çekip bırak · İlk doğru yanıt başına 10 puan (en çok 150)",
+      "learning_outcome": "HB.3.3.1 Aile ve toplum arasındaki ilişkiyi açıklayabilme",
+      "url": "dogruyu-vur.html?v=20261222",
+      "version": 1,
+      "visibility": "shared",
+      "published": true,
+      "score_policy": {
+        "correct": 10,
+        "wrong": 0
+      }
+    },
+    {
       "id": "tr-noktalama-kupasi-v1",
       "kind": "game",
       "subject": "Türkçe",
