@@ -781,9 +781,9 @@ $('previewDraftTest').onclick=()=>{
 function parseQuizLines(value){return value.trim().split(/\r?\n/).filter(Boolean).map(line=>{const a=line.split('|').map(x=>x.trim());return{prompt:a[0],options:a.slice(1,4),correct_index:Number(a[4])-1}})}
 function validQuiz(q){return q.length>0&&q.every(x=>x.prompt&&x.options.length===3&&x.options.every(Boolean)&&Number.isInteger(x.correct_index)&&x.correct_index>=0&&x.correct_index<=2)}
 async function manageOnlineTests(){
- const {data,error}=await db.from('online_tests').select('id,title,subject,published,questions,mode').order('created_at',{ascending:false});
+ const {data,error}=await db.from('online_tests').select('id,title,subject,published,questions,mode,pdf_url').order('created_at',{ascending:false});
  if(error){$('testMessage').textContent=error.message;return}
- $('manageTests').innerHTML=(data||[]).filter(t=>t.mode!=='game').map(t=>'<div class="panel"><b>'+esc(t.subject)+' · '+esc(t.title)+'</b><p>'+(t.questions||[]).length+' soru · '+(t.published?'Yayında':'Taslak')+'</p><button type="button" data-test-publish="'+esc(t.id)+'" data-status="'+(!t.published)+'">'+(t.published?'Yayından kaldır':'Yayınla')+'</button></div>').join('')||'Henüz test yok.';
+ $('manageTests').innerHTML=(data||[]).filter(t=>t.mode!=='game').map(t=>'<div class="panel"><b>'+esc(t.subject)+' · '+esc(t.title)+'</b><p>'+((t.questions||[]).length?((t.questions||[]).length+' soru'+(t.pdf_url?' · İndirilebilir PDF':'')):(t.pdf_url?'İndirilebilir PDF':'0 soru'))+' · '+(t.published?'Yayında':'Taslak')+'</p><button type="button" data-test-publish="'+esc(t.id)+'" data-status="'+(!t.published)+'">'+(t.published?'Yayından kaldır':'Yayınla')+'</button></div>').join('')||'Henüz test yok.';
  const testSubjects=['Türkçe','Matematik','Fen Bilimleri','Hayat Bilgisi'];
  const testHost=$('manageTests');
  const testCards=Array.from(testHost.querySelectorAll(':scope > .panel'));
