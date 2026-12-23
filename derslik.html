@@ -491,66 +491,48 @@ import { renderLearningGrowth } from './derslik-gelisim.js?v=20261211-acilir';
 import { renderManagedHomework, renderHomeworkHome } from './homework-demo-teacher.js?v=20261211-teslim-2';
 const canSeeHomeworkPilot=(role,p)=>p?.active===true&&p.role===role&&(role==='teacher'||(role==='student'&&String(p.student_code)==='1001'&&p.display_name==='Demo Öğrenci'));
 
-const canSeeMonthlyExamDemo=(p)=>Boolean(me?.id&&p?.role==='student'&&p.active===true&&String(p.student_code)==='1001'&&p.display_name==='Demo Öğrenci');
+
+import { renderMonthlyExamAdminLive } from './aylik-deneme-ogretmen.js?v=20261223-live';
+let monthlyExamState=null,monthlyExamOwner=null,monthlyExamPending=false;
+const canSeeMonthlyExamDemo=p=>Boolean(me?.id&&me.id===monthlyExamOwner&&p?.role==='student'&&p.active===true&&monthlyExamState?.visible);
 const monthlyExamDemoUrl='https://derslik-hafta-sonu-deneme-demo.muratbolatli19.chatgpt.site/';
+const monthlyExamUrl='./aylik-deneme.html?v=20261223-live';
 function monthlyExamDemoCard(home){
- const card=document.createElement('section');card.className='monthly-exam-demo-card';card.dataset.monthlyExamCard='true';
+ const s=monthlyExamState,card=document.createElement('section');card.className='monthly-exam-demo-card';card.dataset.monthlyExamCard='true';
  const row=document.createElement('div');row.className='monthly-title-row';
- const title=document.createElement('div');const kicker=document.createElement('div');kicker.className='monthly-kicker';kicker.textContent='AYLIK DENEMELER · ARALIK 2026 · DEMO';
- const h=document.createElement('h3');h.textContent='Haydi, öğrendiklerimizi gösterelim!';title.append(kicker,h);
+ const title=document.createElement('div');const kicker=document.createElement('div');kicker.className='monthly-kicker';kicker.textContent='AYLIK DENEMELER · ARALIK 2026'+(s?.demo?' · DEMO':'');
+ const h=document.createElement('h3');h.textContent=s?.status==='done'?'Deneme sonuç karnen hazır':'Haydi, öğrendiklerimizi gösterelim!';title.append(kicker,h);
  const logo=document.createElement('img');logo.src='dijital-derslik-yeni-amblem.png';logo.alt='Dijital Derslik logosu';row.append(title,logo);card.append(row);
- const p=document.createElement('p');p.textContent=home?'Bu ay öğrendiklerini hatırla ve deneme ekranını keşfet.':'Bu ay öğrendiklerini hatırla ve soruları dikkatle çöz. Demo sonuçları gerçek öğrenci puanlarına eklenmez.';card.append(p);
+ const p=document.createElement('p');p.textContent=s?.status==='done'?'Puanını ve kendi sınıf sıranı incele.':s?.status==='active'?'Sınavına kaldığın yerden devam et; süre işlemeye devam ediyor.':'Bu ay öğrendiklerini hatırla ve soruları dikkatle çöz.';card.append(p);
  const chips=document.createElement('div');chips.className='monthly-chips';for(const [subject,count] of [['Türkçe',12],['Matematik',12],['Fen Bilimleri',8],['Hayat Bilgisi',8]]){const d=document.createElement('div');d.className='monthly-subject';const b=document.createElement('b');b.textContent=count;d.append(b,document.createTextNode(subject));chips.append(d)}card.append(chips);
- const bottom=document.createElement('div');bottom.className='monthly-bottom';const info=document.createElement('span');info.textContent='📝 40 soru · ⏱️ 65 dakika';bottom.append(info);
+ const bottom=document.createElement('div');bottom.className='monthly-bottom';const info=document.createElement('span');info.textContent=s?.status==='done'?('Puanın: '+Number(s.score).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' / 500'):'📝 40 soru · ⏱️ 65 dakika';bottom.append(info);
  if(home){const button=document.createElement('button');button.type='button';button.textContent='Aylık Denemeleri Aç';button.onclick=()=>{if(canSeeMonthlyExamDemo(profile))$('student').querySelector('[data-monthly-exam-demo]')?.click()};bottom.append(button)}
- else{const launch=document.createElement('a');launch.textContent='Özel Demo Denemeyi Aç';launch.href=monthlyExamDemoUrl;launch.target='_blank';launch.rel='noopener noreferrer';launch.onclick=e=>{if(!canSeeMonthlyExamDemo(profile))e.preventDefault()};bottom.append(launch)}
- card.append(bottom);if(!home){const note=document.createElement('p');note.textContent='Öğretmene özel önizleme yeni sekmede açılır. Bu deneme henüz diğer öğrencilere açık değildir.';card.append(note)}return card
+ else{const launch=document.createElement('a');launch.textContent=s?.status==='done'?'Sonuç Karneni Aç':s?.status==='active'?'Denemeye Devam Et':'Denemeyi Aç';launch.href=monthlyExamUrl;launch.onclick=e=>{if(!canSeeMonthlyExamDemo(profile))e.preventDefault()};bottom.append(launch)}
+ card.append(bottom);if(!home){const note=document.createElement('p');note.textContent='Deneme puanı Yıldız Ligi’nden ayrıdır. '+(s?.demo?'Demo sonucu gerçek sınıf sıralamasına dahil değildir.':'Her öğrenci kendi puanını ve sınıf sırasını görür.');card.append(note)}return card
 }
 function syncMonthlyExamDemo(allowed){
  const student=$('student');if(!student)return;const button=student.querySelector('[data-monthly-exam-demo]'),page=student.querySelector('[data-monthly-exam-page]'),home=student.querySelector('[data-homework-profile-page]');if(!button||!page||!home)return;
+ if(!allowed){monthlyExamState=null;monthlyExamOwner=null;}
  button.hidden=!allowed;page.hidden=!allowed;
  home.querySelector('[data-monthly-exam-card]')?.remove();page.replaceChildren();
  if(!allowed){if(page.classList.contains('active')){const pages=student.querySelectorAll('.dashboard-page'),buttons=student.querySelectorAll('.dashboard-sidebar button');pages.forEach((p,i)=>p.classList.toggle('active',i===0));buttons.forEach((b,i)=>{b.classList.toggle('active',i===0);b.setAttribute('aria-current',i===0?'page':'false')})}return}
  const slot=home.querySelector('[data-homework-profile-slot]');if(slot)slot.after(monthlyExamDemoCard(true));else home.append(monthlyExamDemoCard(true));
  page.append(monthlyExamDemoCard(false))
 }
-
+async function refreshMonthlyExam(){
+ if(monthlyExamPending)return;
+ if(!me?.id||profile?.role!=='student'||!profile.active){syncMonthlyExamDemo(false);return}
+ const owner=me.id;monthlyExamPending=true;
+ try{const {data,error}=await db.rpc('monthly_exam_v1',{action:'status',payload:{}});if(me?.id!==owner||profile?.role!=='student')return;if(error)throw error;monthlyExamState=data;monthlyExamOwner=owner;syncMonthlyExamDemo(Boolean(data?.visible))}
+ catch{if(me?.id===owner&&!monthlyExamState)syncMonthlyExamDemo(false)}
+ finally{monthlyExamPending=false}
+}
+setInterval(()=>{if(profile?.role==='student'&&me?.id)void refreshMonthlyExam()},60000);
+window.addEventListener('focus',()=>{if(profile?.role==='student'&&me?.id)void refreshMonthlyExam()});
 function renderMonthlyExamAdmin(page){
  if(!me?.id||profile?.role!=='teacher'||profile.active!==true)return;
  const owner=me.id;
- const active=()=>me?.id===owner&&profile?.role==='teacher'&&profile.active===true&&page.isConnected;
- const root=document.createElement('div');root.className='monthly-admin';root.dataset.monthlyTeacherRoot='true';
- root.innerHTML=`<div class="admin-hero"><div><span class="admin-tag">ÖĞRETMEN PANELİ · TASARIM ÖNİZLEME</span><h2>📝 Deneme Yönetimi</h2><p>Aylık denemeleri hazırla, süreleri yönet ve sonuçları takip et.</p></div><img src="dijital-derslik-yeni-amblem.png" alt="Dijital Derslik logosu"></div>
- <div class="admin-metrics"><div class="admin-metric"><strong>1</strong><span>Hazır deneme</span></div><div class="admin-metric"><strong>40</strong><span>Soru sayısı</span></div><div class="admin-metric"><strong>65 dk</strong><span>Sınav süresi</span></div><div class="admin-metric"><strong>500</strong><span>En yüksek puan</span></div></div>
- <section class="admin-panel"><div class="admin-row"><div><h3>Aralık 2026 · Aylık Deneme 01</h3><p>3/A · Türkçe, Matematik, Fen Bilimleri, Hayat Bilgisi</p></div><span class="admin-badge">Taslak · Öğrencilere kapalı</span></div><div class="admin-coefficients"><span>Türkçe 12 × 6</span><span>Matematik 12 × 4</span><span>Fen 8 × 3</span><span>Hayat Bilgisi 8 × 2</span></div>
- <div class="admin-grid"><div><label class="admin-label" for="monthlyOpenAt">Yayın başlangıcı</label><input id="monthlyOpenAt" type="datetime-local"></div><div><label class="admin-label" for="monthlyCloseAt">Yayın bitişi</label><input id="monthlyCloseAt" type="datetime-local"></div></div><div class="admin-row" style="margin-top:12px"><button id="monthlySaveSchedule" type="button" class="admin-btn alt">Planı önizle</button><a class="admin-btn" href="${monthlyExamDemoUrl}" target="_blank" rel="noopener noreferrer">Denemeyi İncele</a></div><p id="monthlyPlanStatus" class="admin-note" aria-live="polite">Tarih alanları önizleme içindir; henüz gerçek yayın planlanmaz.</p></section>
- <section class="admin-panel"><div class="admin-row"><div><h3>👥 Öğrenci sonuçları</h3><p>Katılım, derslere göre doğru / yanlış / boş ve deneme sırası.</p></div><span class="admin-badge wait">Örnek veriler</span></div><p class="admin-notice">Aşağıdaki kayıtlar yalnızca ekranı göstermek için oluşturulan örneklerdir. Gerçek öğrenci sonuçları değildir.</p><div class="admin-grid" style="margin-bottom:10px"><div><label class="admin-label" for="monthlyFilter">Durum</label><select id="monthlyFilter"><option value="all">Tümü</option><option value="done">Tamamlanan</option><option value="active">Devam eden</option><option value="wait">Başlamayan</option></select></div><div><label class="admin-label" for="monthlySort">Sırala</label><select id="monthlySort"><option value="rank">Deneme puanı</option><option value="name">Öğrenci adı</option></select></div></div>
- <div class="admin-table-scroll"><table><thead><tr><th>Öğrenci</th><th>Durum</th><th>Türkçe</th><th>Matematik</th><th>Fen</th><th>Hayat Bilgisi</th><th>Puan</th><th>Sıra</th><th>İşlem</th></tr></thead><tbody id="monthlyExampleRows"></tbody></table></div><p class="admin-note">D / Y / B: Doğru / Yanlış / Boş. Sınavı tamamlamayanların puanı ve sırası henüz oluşmaz.</p><div id="monthlyRowDetail" class="admin-detail" hidden></div></section>
- <section class="admin-panel"><div class="admin-row"><div><h3>⏱️ Öğrenciye özel süre yönetimi</h3><p>Öğrencinin kaldığı yerden devam etmesini, ek süreyi veya yeniden sınav başlatmayı yönet.</p></div><a class="admin-btn" href="${monthlyExamDemoUrl}" target="_blank" rel="noopener noreferrer">Demo Süre Yönetimini Aç</a></div><p class="admin-note">Özel deneme açıldığında üstteki “Öğretmen Demo” düğmesine dokunun. Gerçek sınavda bu kontrolleri sadece öğretmen kullanır.</p></section>`;
- page.replaceChildren(root);
- const q=id=>root.querySelector('#'+id);
- const samples=[
-  {name:'Örnek Öğrenci 01',status:'done',counts:[[12,0,0],[11,1,0],[7,1,0],[7,0,1]],rank:1,missed:['Matematik · 12. soru','Fen Bilimleri · 8. soru','Hayat Bilgisi · 8. soru (boş)']},
-  {name:'Örnek Öğrenci 02',status:'done',counts:[[10,1,1],[10,2,0],[6,2,0],[8,0,0]],rank:2,missed:['Türkçe · 11 ve 12. sorular (12 boş)','Matematik · 11 ve 12. sorular','Fen Bilimleri · 7 ve 8. sorular']},
-  {name:'Örnek Öğrenci 03',status:'done',counts:[[9,3,0],[9,2,1],[5,2,1],[7,1,0]],rank:3,missed:['Türkçe · 10, 11 ve 12. sorular','Matematik · 10, 11 ve 12. sorular (12 boş)','Fen Bilimleri · 6, 7 ve 8. sorular (8 boş)','Hayat Bilgisi · 8. soru']},
-  {name:'Demo Öğrenci',status:'active',counts:null,rank:null,missed:[]},
-  {name:'Örnek Öğrenci 04',status:'wait',counts:null,rank:null,missed:[]}
- ];
- const score=s=>s.counts?100+2.5*s.counts.reduce((n,a,i)=>n+a[0]*[6,4,3,2][i],0):null;
- const labels={done:'Tamamladı',active:'Devam ediyor',wait:'Henüz başlamadı'};
- function detail(s){
-  if(!active())return;const box=q('monthlyRowDetail');box.hidden=false;box.replaceChildren();const h=document.createElement('h4');h.textContent=s.name+' · Deneme Ayrıntısı';box.append(h);
-  if(s.status==='done'){const p=document.createElement('p');p.textContent='Örnek yanlış/boş sorular:';box.append(p);const list=document.createElement('ul');for(const m of s.missed){const li=document.createElement('li');li.textContent=m;list.append(li)}box.append(list)}
-  else{const p=document.createElement('p');p.textContent=s.status==='active'?'Demo deneme arayüzünde süre ekleme veya tekrar başlatma işlemleri denenebilir.':'Henüz sınav başlamadığı için sonuç bulunmuyor.';box.append(p);if(s.status==='active'){const a=document.createElement('a');a.className='admin-btn';a.href=monthlyExamDemoUrl;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Öğretmen Demo Kontrollerini Aç';box.append(a)}}
- }
- function renderRows(){
-  if(!active())return;const tbody=q('monthlyExampleRows');tbody.replaceChildren();let rows=samples.filter(s=>q('monthlyFilter').value==='all'||s.status===q('monthlyFilter').value);
-  if(q('monthlySort').value==='name')rows=rows.sort((a,b)=>a.name.localeCompare(b.name,'tr'));else rows=rows.sort((a,b)=>(a.rank??99)-(b.rank??99));
-  for(const s of rows){const tr=document.createElement('tr');const add=(v)=>{const td=document.createElement('td');td.textContent=v;tr.append(td);return td};add(s.name);const status=add('');const badge=document.createElement('span');badge.className='admin-badge '+s.status;badge.textContent=labels[s.status];status.append(badge);for(let i=0;i<4;i++)add(s.counts?s.counts[i].join(' / '):'—');add(s.counts?score(s).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2}):'—');add(s.rank?s.rank+'.':'—');const opt=add('');const b=document.createElement('button');b.type='button';b.className='admin-btn alt';b.textContent='İncele';b.onclick=()=>detail(s);opt.append(b);tbody.append(tr)}
- }
- q('monthlyFilter').onchange=()=>{q('monthlyRowDetail').hidden=true;renderRows()};q('monthlySort').onchange=renderRows;
- q('monthlySaveSchedule').onclick=()=>{if(!active())return;const a=q('monthlyOpenAt').value,b=q('monthlyCloseAt').value,status=q('monthlyPlanStatus');if(!a||!b||a>=b){status.textContent='Lütfen geçerli başlangıç ve bitiş tarihleri seçin.';return}const f=x=>new Date(x).toLocaleString('tr-TR');status.textContent='Önizleme planı: '+f(a)+' – '+f(b)+'. Öğrencilere açılmadı.'};
- renderRows();
+ void renderMonthlyExamAdminLive(page,db,()=>me?.id===owner&&profile?.role==='teacher'&&profile.active===true&&page.isConnected);
 }
 
 async function renderHomeworkPilot(page,role){
@@ -678,7 +660,7 @@ profile=p;if(error||!p||!p.active){syncMonthlyExamDemo(false);$('greeting').text
 $('greeting').textContent='Hoş geldiniz, '+p.display_name;if(p.role==='student'){const holder=rocketAvatar(p.display_name,true);$('greeting').prepend(holder);const signed=await db.storage.from('student-avatars-private').createSignedUrl(me.id+'/profile.webp',300);if(signed.data?.signedUrl){const img=document.createElement('img');img.src=signed.data.signedUrl;img.alt='Profil fotoğrafım';img.style.cssText='width:84px;height:84px;border-radius:50%;object-fit:cover';holder.replaceChildren(img)}}$('role').textContent=p.role==='teacher'?'Öğretmen paneli':'Öğrenci dersliği';
 $('teacher').classList.toggle('hidden',p.role!=='teacher');$('student').classList.toggle('hidden',p.role!=='student');
 setupDashboardNavigation(p.role==='teacher'?'teacher':'student');
- syncMonthlyExamDemo(canSeeMonthlyExamDemo(p));
+ void refreshMonthlyExam();
 const homePage=$('student').querySelector('[data-homework-profile-page]');
 homePage?.querySelector('[data-assigned-homework-root]')?.remove();
 if(homePage&&p.role==='student'){
