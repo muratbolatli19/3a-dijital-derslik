@@ -79,7 +79,7 @@ async function load(){
   const matching=items.filter(t=>t.subject===subject);
   for(const t of matching){
    const p=document.createElement('div');p.className='test-card';const title=document.createElement('h3');title.textContent=t.title;p.append(title);
-   const detail=document.createElement('p');detail.textContent=t.questions.length+' soru';p.append(detail);
+   const detail=document.createElement('p');detail.textContent=isPdf?'İndirilebilir PDF':t.questions.length+' soru';p.append(detail);
    if(!isPdf){const state=document.createElement('p');state.className='quiz-state';const previous=completed.get(t.id);state.textContent=previous?'✅ Tamamlandı · '+previous.score+' çözüm puanı':'⚪ Henüz başlanmadı';p.append(state)}
    if(isPdf){const a=document.createElement('a');a.href=t.pdf_url;a.target='_blank';a.rel='noopener noreferrer';a.className='test-download';a.textContent='📥 PDF dosyasını indir';p.append(a)}
    else{const button=document.createElement('button'),result=completed.get(t.id);button.textContent=result?'🔁 Tekrar çöz':'🚀 Testi çöz';button.onclick=async()=>{button.disabled=true;try{const state=await replayState(db,'test',t.id,{student:session.user.id,completed:!!result});if(state.repeat)await acknowledge();start(t,state.repeat)}finally{button.disabled=false}};p.append(button)}
