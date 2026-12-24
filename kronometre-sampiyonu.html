@@ -220,7 +220,7 @@ async function saveLeague(){
  if(preview||saving||!matchId||phase!=='finished'||answers.length!==15)return;
  saving=true;$('again').disabled=true;$('transfer').disabled=true;$('transferStatus').textContent='Yıldız Ligi puanı kaydediliyor…';
  try {const {data,error}=await league.rpc('kronometre_finish_v1',{p_match:matchId,p_choices:answers});if(error||!data?.ok)throw Error('Puan kaydı başarısız.');
- $('transferStatus').textContent=data.league_paused?'Bu saatlerde Yıldız Ligi puanı verilmez (22.30–07.00). Bu turun sonucu lig puanı olarak eklenmedi.':data.already?'Bu oyundan daha önce '+data.score+' puan kazandın; tekrar eklenmedi.':data.score+' puan Yıldız Ligi’ne kaydedildi.';}
+ $('transferStatus').textContent=data.practice_only?'Bu çalışma önceki dönem içeriğidir. Alıştırma için oynayabilirsin, ancak Yıldız Ligi puanı vermez.':data.league_paused?'Bu saatlerde Yıldız Ligi puanı verilmez (22.30–07.00). Bu turun sonucu lig puanı olarak eklenmedi.':data.already?'Bu oyundan daha önce '+data.score+' puan kazandın; tekrar eklenmedi.':data.score+' puan Yıldız Ligi’ne kaydedildi.';}
  catch {$('transferStatus').textContent='Puan kaydedilemedi. Bu ekranı kapatmadan tekrar deneyebilirsin.';$('transfer').disabled=false;}
  finally {saving=false;$('again').disabled=false;}
 }
