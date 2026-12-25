@@ -1019,14 +1019,15 @@ const leagueHost=$('teacherLeague');if(leagueHost){
  const wasOpen=leagueHost.querySelector('details')?.open||false;leagueHost.replaceChildren();
  const section=document.createElement('details');section.className='teacher-section';section.open=false;
  const heading=document.createElement('summary');heading.textContent='🏆 Öğrenci Puanları ve Sınıf Sıralaması';section.append(heading);
- const cycle=await db.rpc('league_points_v2');const scoreError=cycle.error;
+ const cycle=await db.rpc('teacher_league_points_v3');const scoreError=cycle.error;
+ if(!scoreViewer||me?.id!==scoreViewer||profile?.role!=='teacher')return;
  if(scoreError){const warning=document.createElement('p');warning.textContent='Puan verileri eksik: '+scoreError.message;section.append(warning)}else{
- const table=document.createElement('table');table.style.cssText='width:100%;border-collapse:collapse;text-align:left';table.innerHTML='<thead><tr><th>Sıra</th><th>Öğrenci</th><th>Oyun</th><th>Test</th><th>Görev</th><th>Ders ödülleri</th><th>Okuma</th><th>Ödev</th><th>Toplam</th></tr></thead>';
+ const table=document.createElement('table');table.style.cssText='width:100%;border-collapse:collapse;text-align:left';table.innerHTML='<thead><tr><th>Sıra</th><th>Öğrenci</th><th>Oyun</th><th>Test</th><th>Deneme</th><th>Görev</th><th>Ders ödülleri</th><th>Okuma</th><th>Ödev</th><th>Toplam</th></tr></thead>';
  const body=document.createElement('tbody');
  const ranked=cycle.data||[];
- ranked.forEach((s,i)=>{const tr=document.createElement('tr');for(const v of [new Set(ranked.slice(0,i+1).map(x=>x.total)).size,s.name,s.game,s.test,s.task,s.lesson,s.reading,s.homework,s.total]){const td=document.createElement('td');td.style.cssText='padding:8px;border-bottom:1px solid #ddd';td.textContent=v;tr.append(td)}body.append(tr)});table.append(body);
+ ranked.forEach((s,i)=>{const tr=document.createElement('tr');const values=[new Set(ranked.slice(0,i+1).map(x=>x.total)).size,s.name,s.game,s.test,s.exam,s.task,s.lesson,s.reading,s.homework,s.total];values.forEach((v,j)=>{const td=document.createElement('td');td.style.cssText='padding:8px;border-bottom:1px solid #ddd';td.textContent=v;if(j===4){td.style.background='#eef3ff';td.style.fontWeight='700';td.style.whiteSpace='nowrap';if(s.last_exam_score!=null){const sub=document.createElement('small');sub.style.cssText='display:block;font-weight:400;color:#475569;font-size:.75em';sub.textContent=Number(s.last_exam_score).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' / 500';sub.title=s.last_exam_title||'Son deneme puanı';td.append(sub)}else{const sub=document.createElement('small');sub.style.cssText='display:block;font-weight:400;color:#64748b;font-size:.75em';sub.textContent='Teslim yok';td.append(sub)}}tr.append(td)});body.append(tr)});table.append(body);
  const scroll=document.createElement('div');scroll.style.overflowX='auto';scroll.append(table);section.append(scroll);
- const note=document.createElement('p');note.textContent='Yalnızca bu dönemin yeni içerikleri puan getirir. Önceki içerikler alıştırma olarak açık kalır.';section.append(note);}
+ const note=document.createElement('p');note.textContent='Deneme sütununda bu dönem kazanılan Yıldız Ligi puanı, altında son denemenin 500 üzerinden gerçek sonucu yer alır. Test sütunu yalnızca online testleri içerir. Toplam puan değişmez. Önceki içerikler alıştırma olarak açık kalır.';section.append(note);}
  leagueHost.append(section);
  appendLeagueArchives(leagueHost);
 }
