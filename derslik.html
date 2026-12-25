@@ -496,7 +496,7 @@ import { renderMonthlyExamAdminLive } from './aylik-deneme-ogretmen.js?v=2026122
 let monthlyExamState=null,monthlyExamOwner=null,monthlyExamPending=false;
 const canSeeMonthlyExamDemo=p=>Boolean(me?.id&&me.id===monthlyExamOwner&&p?.role==='student'&&p.active===true&&monthlyExamState?.visible);
 const monthlyExamDemoUrl='https://derslik-hafta-sonu-deneme-demo.muratbolatli19.chatgpt.site/';
-const monthlyExamUrl='./aylik-deneme.html?v=20261223-live';
+const monthlyExamUrl='./aylik-deneme.html?v=20261225-league';
 function monthlyExamDemoCard(home){
  const s=monthlyExamState,card=document.createElement('section');card.className='monthly-exam-demo-card';card.dataset.monthlyExamCard='true';
  const row=document.createElement('div');row.className='monthly-title-row';
@@ -508,7 +508,7 @@ function monthlyExamDemoCard(home){
  const bottom=document.createElement('div');bottom.className='monthly-bottom';const info=document.createElement('span');info.textContent=s?.status==='done'?('Puanın: '+Number(s.score).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' / 500'):'📝 40 soru · ⏱️ 65 dakika';bottom.append(info);
  if(home){const button=document.createElement('button');button.type='button';button.textContent='Aylık Denemeleri Aç';button.onclick=()=>{if(canSeeMonthlyExamDemo(profile))$('student').querySelector('[data-monthly-exam-demo]')?.click()};bottom.append(button)}
  else{const launch=document.createElement('a');launch.textContent=s?.status==='done'?'Sonuç Karneni Aç':s?.status==='active'?'Denemeye Devam Et':'Denemeyi Aç';launch.href=monthlyExamUrl;launch.onclick=e=>{if(!canSeeMonthlyExamDemo(profile))e.preventDefault()};bottom.append(launch)}
- card.append(bottom);if(!home){const note=document.createElement('p');note.textContent='Deneme puanı Yıldız Ligi’nden ayrıdır. '+(s?.demo?'Demo sonucu gerçek sınıf sıralamasına dahil değildir.':'Her öğrenci kendi puanını ve sınıf sırasını görür.');card.append(note)}return card
+ card.append(bottom);if(!home){const note=document.createElement('p');note.textContent='Deneme puanı en yakın tam sayıya yuvarlanır ve Yıldız Ligi’ne bir kez eklenir. '+(s?.demo?'Demo sonucu gerçek sınıf sıralamasına dahil değildir.':'Her öğrenci kendi puanını ve sınıf sırasını görür.');card.append(note)}return card
 }
 function syncMonthlyExamDemo(allowed){
  const student=$('student');if(!student)return;const button=student.querySelector('[data-monthly-exam-demo]'),page=student.querySelector('[data-monthly-exam-page]'),home=student.querySelector('[data-homework-profile-page]');if(!button||!page||!home)return;
