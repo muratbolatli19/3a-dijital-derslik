@@ -492,7 +492,7 @@ import { renderManagedHomework, renderHomeworkHome } from './homework-demo-teach
 const canSeeHomeworkPilot=(role,p)=>p?.active===true&&p.role===role&&(role==='teacher'||(role==='student'&&String(p.student_code)==='1001'&&p.display_name==='Demo Öğrenci'));
 
 
-import { renderMonthlyExamAdminLive } from './aylik-deneme-ogretmen.js?v=20261223-live';
+import { renderMonthlyExamAdminLive } from './aylik-deneme-ogretmen.js?v=20261225-league';
 let monthlyExamState=null,monthlyExamOwner=null,monthlyExamPending=false;
 const canSeeMonthlyExamDemo=p=>Boolean(me?.id&&me.id===monthlyExamOwner&&p?.role==='student'&&p.active===true&&monthlyExamState?.visible);
 const monthlyExamDemoUrl='https://derslik-hafta-sonu-deneme-demo.muratbolatli19.chatgpt.site/';
