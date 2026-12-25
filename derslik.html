@@ -578,8 +578,25 @@ function setupDashboardNavigation(role){
   const panel=document.createElement('iframe');const owner=me.id;
   panel.title='Tekrar Çalışmaları';panel.setAttribute('sandbox','allow-scripts');
   panel.style.cssText='display:block;width:100%;height:925px;border:0;border-radius:16px;background:#f1f5fa';
-  panel.addEventListener('load',()=>{if(me?.id===owner&&profile?.role==='student')panel.contentWindow?.postMessage({type:'derslik-review-profile-v1',firstName:String(profile.display_name||'').trim().split(/\s+/)[0]},'*')});
-  panel.src='./tekrar-calismalari.html?v=20261214-tekrar';page.append(panel);
+  const activeReview=()=>me?.id===owner&&profile?.role==='student'&&profile.active===true&&panel.isConnected;
+  const sendReview=(payload)=>{if(activeReview())panel.contentWindow?.postMessage(payload,'*')};
+  const reviewSubjects=['Türkçe','Matematik','Fen Bilimleri','Hayat Bilgisi'];
+  panel.addEventListener('load',async()=>{
+   if(!activeReview())return;
+   sendReview({type:'derslik-review-profile-v1',firstName:String(profile.display_name||'').trim().split(/\s+/)[0]});
+   try{const result=await db.from('personal_review_completions').select('subject').eq('student_id',owner).eq('period_key','10-12');
+    if(!result.error)sendReview({type:'derslik-review-saved-v1',subjects:(result.data||[]).map(x=>x.subject)});
+   }catch{}
+  });
+  const onReviewComplete=async ev=>{
+   if(!activeReview()){if(!panel.isConnected)window.removeEventListener('message',onReviewComplete);return}
+   const d=ev.data;if(ev.source!==panel.contentWindow||ev.origin!=='null'||d?.type!=='derslik-review-complete-v1'||d.period!=='10-12'||!reviewSubjects.includes(d.subject)||!Array.isArray(d.answers)||d.answers.length!==10||!d.answers.every(x=>Number.isInteger(x)&&x>=0&&x<=2))return;
+   let ok=false;
+   try{const r=await db.from('personal_review_completions').insert({student_id:owner,period_key:'10-12',subject:d.subject,answers:d.answers});ok=!r.error||r.error.code==='23505'}catch{}
+   if(activeReview()){sendReview({type:'derslik-review-result-v1',subject:d.subject,requestId:d.requestId,ok});if(ok)void refreshStudentAwards()}
+  };
+  window.addEventListener('message',onReviewComplete);
+  panel.src='./tekrar-calismalari.html?v=20261225-rozet';page.append(panel);
  }
 }
    if(g.growth||g.assigned){
@@ -1079,11 +1096,13 @@ async function renderStudentProfile(studentId){
   db.from('learning_awards').select('points,kind').eq('student_id',studentId),
   db.from('progress').select('activity_id,status,league_awarded_at').eq('student_id',studentId).eq('status','completed'),
   db.from('learning_awards').select('lesson_id,kind,part_key,points').eq('student_id',studentId),
- db.from('reading_comprehension_results').select('score').eq('student_id',studentId),
+ db.from('reading_comprehension_results').select('score,story_id').eq('student_id',studentId),
   db.from('lesson_homework_submissions').select('league_points,lesson_homework_assignments!inner(student_id)').eq('lesson_homework_assignments.student_id',studentId)
  ]);
  if(me?.id!==studentId||profile?.role!=='student'||$('student').classList.contains('hidden'))return;
  const [r,cycle,t,g,a,p,,reading,homework]=sources;
+ const reviews=await db.from('personal_review_completions').select('subject').eq('student_id',studentId).eq('period_key','10-12').then(x=>x,()=>({error:true}));
+ if(me?.id!==studentId||profile?.role!=='student'||$('student').classList.contains('hidden'))return;
  if(sources.some(x=>x.error)){box.textContent='Puanlar yüklenemedi. Lütfen tekrar deneyin.';return}
  box.replaceChildren();
  const myRank=(r.data||[]).find(x=>x.is_me);
@@ -1100,7 +1119,11 @@ async function renderStudentProfile(studentId){
  const earnedTasks=(p.data||[]).length;
  const solvedTests=(t.data||[]).length;
  const watchedVideos=(a.data||[]).filter(x=>x.kind==='video'&&Number(x.points)>0).length;
+ const distinctReadings=new Set((reading.data||[]).map(x=>String(x.story_id||'').replace(/-kampanya-\d+$/,'')).filter(Boolean)).size;
+ const reviewed=new Set((reviews.data||[]).map(x=>x.subject)).size;
  const badges=[
+  {icon:'📖',name:'Düzenli Okuyorum',threshold:6,value:distinctReadings,unit:'farklı metin'},
+  {icon:'💡',name:'Hatalarımdan Öğreniyorum',threshold:4,value:reviewed,unit:'ders tekrarı',unavailable:!!reviews.error},
   {icon:'🚀',name:'İlk Adım',threshold:1,value:earnedTasks,unit:'görev'},
   {icon:'📚',name:'Çalışkan Kaşif',threshold:5,value:earnedTasks,unit:'görev'},
   {icon:'🧠',name:'Test Dedektifi',threshold:1,value:solvedTests,unit:'test'},
@@ -1116,7 +1139,7 @@ async function renderStudentProfile(studentId){
   const heading=document.createElement('h3');heading.textContent='🎖️ Kişisel Başarı Rozetlerim';badgeHost.append(heading);
   const note=document.createElement('p');note.textContent=badges.filter(x=>x.value>=x.threshold).length+' / '+badges.length+' rozet kazanıldı · Rozetlerin yalnızca kendi ilerlemene bağlıdır.';badgeHost.append(note);
   const grid=document.createElement('div');grid.className='personal-badges';
-  for(const badge of badges){const won=badge.value>=badge.threshold;const item=document.createElement('div');item.className='personal-badge'+(won?' won':' locked');const icon=document.createElement('span');icon.textContent=won?badge.icon:'🔒';const name=document.createElement('strong');name.textContent=badge.name;const detail=document.createElement('small');detail.textContent=won?'✅ Kazanıldı':badge.value+'/'+badge.threshold+' '+badge.unit;item.append(icon,name,detail);grid.append(item)}badgeHost.append(grid);
+  for(const badge of badges){const won=!badge.unavailable&&badge.value>=badge.threshold;const item=document.createElement('div');item.className='personal-badge'+(won?' won':' locked');const icon=document.createElement('span');icon.textContent=won?badge.icon:'🔒';const name=document.createElement('strong');name.textContent=badge.name;const detail=document.createElement('small');detail.textContent=badge.unavailable?'Kayıt yüklenemedi; yeniden aç':won?'✅ Kazanıldı':badge.value+'/'+badge.threshold+' '+badge.unit;item.append(icon,name,detail);grid.append(item)}badgeHost.append(grid);
  }
  const welcome=document.createElement('div');welcome.className='profile-welcome';welcome.textContent='👩‍🚀 Merhaba '+profile.display_name+'! Uzay Üssüne hoş geldin. 🌟';box.append(welcome);
  const stats=document.createElement('div');stats.className='student-profile-dashboard';
