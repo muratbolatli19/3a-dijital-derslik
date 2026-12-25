@@ -8,7 +8,7 @@
 <header><span class="caps">3/A Dijital Derslik</span><h1>Tekrar Çalışmaları</h1><p class="lead">İşlediğimiz konuları hatırla, eksiklerini gör.</p><span class="tag">PEKİŞTİRME · YILDIZ LİGİ PUANI YOK</span></header>
 <div class="voice-controls panel" aria-label="Sesli dönüt ayarları"><button type="button" id="sound-toggle" aria-pressed="true">🔊 Ses açık</button><p class="muted" id="voice-status" aria-live="polite"></p></div>
 <section id="app" class="screen" aria-label="Tekrar çalışmaları"></section>
-<p class="foot">Bu çalışma Yıldız Ligi’ne puan eklemez. Sonuçlar bu çalışma açık olduğu sürece tutulur.</p></main>
+<p class="foot">Bu çalışma Yıldız Ligi’ne puan eklemez. Her dersin tamamlanması hesabına kaydedilir. Dört dersi tamamlayınca Hatalarımdan Öğreniyorum rozetini kazanırsın. Ayrıntılı cevap raporu bu ekran açıkken görünür.</p></main>
 <script>
 'use strict';
 let practiceDialog;
@@ -32,6 +32,7 @@ const periods=[{id:'10-12',name:'10–12. Hafta Genel Tekrarı',dates:'23 Kasım
 const subjects=Object.keys(bank);const app=document.querySelector('#app');
 const soundButton=document.querySelector('#sound-toggle'), voiceStatus=document.querySelector('#voice-status');
 let studentName='', soundOn=true;
+const savedSubjects=new Set(),saveStates={},saveRequests={};let reviewConnected=false,requestCounter=0;
 const synth=globalThis.speechSynthesis;
 function cancelSpeech(){try{synth?.cancel()}catch{}}
 function turkishVoice(){try{return (synth?.getVoices()||[]).filter(v=>v.localService&&/^tr(?:[-_]|$)/i.test(v.lang)).sort((a,b)=>Number(b.default)-Number(a.default))[0]||null}catch{return null}}
@@ -45,9 +46,16 @@ function say(ok){
  try{const u=new SpeechSynthesisUtterance(praise(ok));u.voice=voice;u.lang='tr-TR';u.rate=.93;u.pitch=1;u.volume=.85;u.onerror=ev=>{if(!['canceled','interrupted'].includes(ev.error))updateVoiceStatus('Ses oynatılamadı. Yazılı dönüt yine gösteriliyor.')};synth.speak(u)}catch{updateVoiceStatus('Ses oynatılamadı. Yazılı dönüt yine gösteriliyor.')}
 }
 globalThis.addEventListener?.('message',ev=>{
- if(window.parent===window||ev.source!==window.parent||ev.origin!==location.origin||ev.data?.type!=='derslik-review-profile-v1')return;
- const name=String(ev.data.firstName||'').trim();
- if(/^[\p{L}][\p{L}’'-]{0,29}$/u.test(name))studentName=name;
+ if(window.parent===window||ev.source!==window.parent||ev.origin!==location.origin)return;
+ const d=ev.data;
+ if(d?.type==='derslik-review-profile-v1'){
+  reviewConnected=true;
+  const name=String(d.firstName||'').trim();if(/^[\p{L}][\p{L}’'-]{0,29}$/u.test(name))studentName=name;
+ }else if(d?.type==='derslik-review-saved-v1'&&Array.isArray(d.subjects)){
+  d.subjects.filter(s=>subjects.includes(s)).forEach(s=>savedSubjects.add(s));
+ }else if(d?.type==='derslik-review-result-v1'&&subjects.includes(d.subject)&&saveRequests[d.subject]===d.requestId){
+  saveStates[d.subject]=d.ok?'saved':'error';if(d.ok)savedSubjects.add(d.subject);
+ }else return;
  draw();
 });
 soundButton.addEventListener('click',()=>{soundOn=!soundOn;if(!soundOn)cancelSpeech();soundButton.textContent=soundOn?'🔊 Ses açık':'🔇 Ses kapalı';soundButton.setAttribute('aria-pressed',String(soundOn));updateVoiceStatus();draw()});
@@ -58,13 +66,15 @@ let view='home',sub=subjects[0],idx=0;
 const e=(s)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const char=i=>'ABC'[i];
 const openPeriods=new Set();
-function home(){return '<h2>Genel Tekrar</h2>'+periods.map(p=>'<details class="period" data-period="'+p.id+'"'+(openPeriods.has(p.id)?' open':'')+'><summary>'+e(p.name)+' <span class="pill">'+p.count+' hafta</span></summary><div class="period-body">'+(p.available?'<p class="muted">'+e(p.dates)+' · 4 mini test · 40 soru. Her dersi ayrı çöz.</p><div class="tiles">'+subjects.map((s,j)=>'<article class="tile"><div class="row"><h3>'+s+'</h3><span class="pill">'+(results[s]?results[s].score+'/10 doğru':'10 soru')+'</span></div><p>'+e(['Noktalama · Eş ve zıt anlam · Sebep–sonuç','Saat · Zaman birimleri · Süre tahminleri','Kayaçlar · Fosiller · Maddenin hâlleri','Güvenli davranış · Trafik kuralları'][j])+'</p><button class="primary" data-action="open" data-v="'+j+'">'+(results[s]?'Sonucu gör':answers[s].some(x=>x!==null)?'Devam et':'Teste başla')+'</button></article>').join('')+'</div>':'<p class="muted">Bu dönemin testleri henüz yayımlanmadı.</p>')+'</div></details>').join('')}
+function home(){return '<h2>Genel Tekrar</h2><div class="panel"><strong>💡 Hatalarımdan Öğreniyorum</strong><p class="muted">'+savedSubjects.size+'/4 ders tamamlandı. '+(savedSubjects.size===4?'✅ Rozeti kazandın!':'Dört dersi bitir, rozeti kazan.')+'</p></div>'+periods.map(p=>'<details class="period" data-period="'+p.id+'"'+(openPeriods.has(p.id)?' open':'')+'><summary>'+e(p.name)+' <span class="pill">'+p.count+' hafta</span></summary><div class="period-body">'+(p.available?'<p class="muted">'+e(p.dates)+' · 4 mini test · 40 soru. Her dersi ayrı çöz.</p><div class="tiles">'+subjects.map((s,j)=>'<article class="tile"><div class="row"><h3>'+s+'</h3><span class="pill">'+(results[s]?results[s].score+'/10 doğru':savedSubjects.has(s)?'✅ Tamamlandı':'10 soru')+'</span></div><p>'+e(['Noktalama · Eş ve zıt anlam · Sebep–sonuç','Saat · Zaman birimleri · Süre tahminleri','Kayaçlar · Fosiller · Maddenin hâlleri','Güvenli davranış · Trafik kuralları'][j])+'</p><button class="primary" data-action="open" data-v="'+j+'">'+(results[s]?'Sonucu gör':answers[s].some(x=>x!==null)?'Devam et':'Teste başla')+'</button></article>').join('')+'</div>':'<p class="muted">Bu dönemin testleri henüz yayımlanmadı.</p>')+'</div></details>').join('')}
 app.addEventListener('toggle',event=>{const node=event.target,id=node.dataset?.period;if(id&&node.isConnected){if(node.open)openPeriods.add(id);else openPeriods.delete(id)}},true);
 function clock(){return '<svg class="clock" viewBox="0 0 110 110" role="img" aria-label="Akrep 8 ile 9 arasında, yelkovan 6’da"><circle cx="55" cy="55" r="50" fill="#edf3fc" stroke="#274cb0" stroke-width="2"/><g text-anchor="middle" font-size="10" fill="#17294b">'+Array.from({length:12},(_,i)=>'<text x="'+(55+38*Math.sin(i*Math.PI/6))+'" y="'+(59-38*Math.cos(i*Math.PI/6))+'">'+(i||12)+'</text>').join('')+'</g><path d="M55 55 L34 61 M55 55 V89" stroke="#17294b" stroke-width="4" stroke-linecap="round"/><circle cx="55" cy="55" r="3" fill="#274cb0"/></svg>'}
 function canOpen(answers,i){const first=answers.indexOf(null);return Number.isInteger(i)&&i>=0&&i<answers.length&&(first===-1||i<=first)}
 function feedback(item,picked){if(picked===null)return '';const [,, ,opts,key,rationale]=item;const ok=picked===key;return '<div class="answer-feedback '+(ok?'right':'wrong')+'" id="answer-feedback" role="status" tabindex="-1"><strong>'+e(praise(ok))+' Doğru cevap: '+char(key)+'. '+e(opts[key])+'</strong><p>'+e(rationale)+'</p></div>'}
 function quiz(){const b=bank[sub], item=b[idx], a=answers[sub], n=a.filter(x=>x!==null).length,picked=a[idx],answered=picked!==null;return '<div class="panel"><div class="row"><h2>'+sub+'</h2><button data-action="home">Testlere dön</button></div><p class="muted">'+(idx+1)+'/10. soru · '+n+' cevaplandı · '+item[0]+'. hafta</p><p class="question"><strong>'+e(item[2])+'</strong></p>'+(sub==='Matematik'&&idx===0?clock():'')+'<div class="choices">'+item[3].map((o,j)=>'<button aria-pressed="'+(picked===j)+'" '+(answered?'disabled class="'+(j===item[4]?'choice-key':j===picked?'choice-missed':'choice-muted')+'"':'')+' data-action="answer" data-v="'+j+'">'+char(j)+'. '+e(o)+'</button>').join('')+'</div>'+feedback(item,picked)+'<div class="row"><button data-action="previous" '+(idx===0?'disabled':'')+'>Önceki</button><button data-action="next" '+(idx===9||!answered?'disabled':'')+'>Sonraki</button></div><div class="buttons" aria-label="Soru numaraları">'+a.map((x,j)=>'<button aria-label="'+(j+1)+'. soru'+(x!==null?', cevaplandı':'')+'" aria-current="'+(j===idx?'step':'false')+'" class="'+(x===null?'':'choiceDone')+'" '+(canOpen(a,j)?'':'disabled')+' data-action="jump" data-v="'+j+'">'+(j+1)+'</button>').join('')+'</div><div class="tip row"><span>'+ (n===10?'Tüm sorular hazır.':'Sonucu görmek için '+(10-n)+' soruyu daha cevapla.')+'</span><button class="primary" data-action="finish" '+(n<10?'disabled':'')+'>Testi bitir</button></div></div>'}
-function report(){const r=results[sub], b=bank[sub], week=[10,11,12], weakest=week.slice().sort((a,b)=>r.weeks[a][0]/r.weeks[a][1]-r.weeks[b][0]/r.weeks[b][1])[0];return '<div class="panel"><div class="row"><h2>'+sub+' · Sonuç</h2><span class="pill">'+r.score+'/10 doğru</span></div><p class="muted">Bu denemenin sonucu Yıldız Ligi’ne eklenmez.</p>'+week.map(w=>'<div class="topic"><strong>'+w+'. hafta</strong><span>'+r.weeks[w][0]+'/'+r.weeks[w][1]+' doğru</span></div>').join('')+'<p class="tip">'+(r.score===10?'Üç haftanın sorularını da doğru yanıtladın.':'Sonraki adım: '+weakest+'. haftaya ait yanlışların açıklamalarını incele.')+'</p>'+b.map((x,i)=>'<details class="'+(answers[sub][i]===x[4]?'right':'wrong')+'"><summary>'+(i+1)+'. soru · '+e(x[1])+' · '+(answers[sub][i]===x[4]?'Doğru':'Tekrar bak')+'</summary><p>'+e(x[2])+'</p><p>Senin cevabın: '+char(answers[sub][i])+'. '+e(x[3][answers[sub][i]])+'</p><p>Doğru: '+char(x[4])+'. '+e(x[3][x[4]])+'</p><p>'+e(x[5])+'</p></details>').join('')+'<div class="row tip"><button data-action="home">Testlere dön</button><button data-action="restart">Bu testi yeniden çöz</button></div></div>'}
+function reviewSave(s){if(!results[s]||!answers[s].every(v=>[0,1,2].includes(v)))return;if(savedSubjects.has(s)){saveStates[s]='saved';return}if(!reviewConnected){saveStates[s]='error';return}const requestId=++requestCounter;saveRequests[s]=requestId;saveStates[s]='pending';window.parent.postMessage({type:'derslik-review-complete-v1',period:'10-12',subject:s,answers:answers[s].slice(),requestId},location.origin);setTimeout(()=>{if(saveRequests[s]===requestId&&saveStates[s]==='pending'){saveStates[s]='error';draw()}},15000)}
+function reviewStatus(s){if(savedSubjects.has(s))return '<p class="tip">✅ Ders tekrarın hesabına kaydedildi. '+savedSubjects.size+'/4 ders.</p>';if(saveStates[s]==='pending')return '<p class="tip">Tamamlaman kaydediliyor…</p>';return '<p class="tip">Tamamlama henüz kaydedilmedi. Derslik içinden yeniden dene. <button data-action="save-retry">Kaydı tekrar dene</button></p>'}
+function report(){const r=results[sub], b=bank[sub], week=[10,11,12], weakest=week.slice().sort((a,b)=>r.weeks[a][0]/r.weeks[a][1]-r.weeks[b][0]/r.weeks[b][1])[0];return '<div class="panel"><div class="row"><h2>'+sub+' · Sonuç</h2><span class="pill">'+r.score+'/10 doğru</span></div><p class="muted">Bu denemenin sonucu Yıldız Ligi’ne eklenmez.</p>'+reviewStatus(sub)+week.map(w=>'<div class="topic"><strong>'+w+'. hafta</strong><span>'+r.weeks[w][0]+'/'+r.weeks[w][1]+' doğru</span></div>').join('')+'<p class="tip">'+(r.score===10?'Üç haftanın sorularını da doğru yanıtladın.':'Sonraki adım: '+weakest+'. haftaya ait yanlışların açıklamalarını incele.')+'</p>'+b.map((x,i)=>'<details class="'+(answers[sub][i]===x[4]?'right':'wrong')+'"><summary>'+(i+1)+'. soru · '+e(x[1])+' · '+(answers[sub][i]===x[4]?'Doğru':'Tekrar bak')+'</summary><p>'+e(x[2])+'</p><p>Senin cevabın: '+char(answers[sub][i])+'. '+e(x[3][answers[sub][i]])+'</p><p>Doğru: '+char(x[4])+'. '+e(x[3][x[4]])+'</p><p>'+e(x[5])+'</p></details>').join('')+'<div class="row tip"><button data-action="home">Testlere dön</button><button data-action="restart">Bu testi yeniden çöz</button></div></div>'}
 function grade(b,a){const weeks={10:[0,0],11:[0,0],12:[0,0]};let score=0;b.forEach((x,i)=>{weeks[x[0]][1]++;if(a[i]===x[4]){score++;weeks[x[0]][0]++}});return {weeks,score}}
 function draw(){app.innerHTML=({home,quiz,report})[view]()}
 app.addEventListener('click',async ev=>{
@@ -76,7 +86,8 @@ app.addEventListener('click',async ev=>{
  else if(view==='quiz'&&action==='previous')idx=Math.max(0,idx-1);
  else if(view==='quiz'&&action==='next'&&answers[sub][idx]!==null&&canOpen(answers[sub],idx+1))idx++;
  else if(view==='quiz'&&action==='jump'&&canOpen(answers[sub],v))idx=v;
- else if(view==='quiz'&&action==='finish'&&answers[sub].every(x=>x!==null)){results[sub]=grade(bank[sub],answers[sub]);view='report'}
+ else if(view==='quiz'&&action==='finish'&&answers[sub].every(x=>x!==null)){results[sub]=grade(bank[sub],answers[sub]);view='report';reviewSave(sub)}
+ else if(view==='report'&&action==='save-retry')reviewSave(sub);
  else if(view==='report'&&action==='restart'){b.disabled=true;await acknowledge();delete results[sub];answers[sub].fill(null);idx=0;view='quiz'}
  draw();if(action==='answer'){app.querySelector('#answer-feedback')?.focus({preventScroll:true})}else{const h=app.querySelector(view==='quiz'?'.question':'h2');if(h){h.tabIndex=-1;h.focus({preventScroll:true})}}
 });
