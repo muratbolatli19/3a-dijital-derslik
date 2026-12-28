@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b5136"><title>Engelsiz Okul · Dijital Derslik</title><link rel="stylesheet" href="engelsiz-okul.css?v=20261228"></head>
+<body>
+<header class="topbar">
+ <a class="back" href="derslik.html" aria-label="Dijital Dersliğe dön">‹ <span>Dersliğe dön</span></a>
+ <img class="logo" src="dijital-derslik-yeni-amblem.png" alt="Süleymaniye Okulları Dijital Derslik">
+ <div class="heading"><span class="eyebrow">3/A · HAYAT BİLGİSİ</span><h1>ENGELSİZ <em>OKUL</em></h1><p>Fark et • Çözüm üret • Uygula</p></div>
+ <div class="controls"><strong id="score" aria-label="Oyun puanı">⭐ 0 / 120</strong><button id="sound" type="button" aria-pressed="true" aria-label="Sesli geri bildirimi kapat">🔊 <span>Ses</span></button><button id="full" type="button" aria-label="Tam ekran">⛶ <span>Tam ekran</span></button></div>
+</header>
+<main id="game">
+ <nav class="stages" id="stages" aria-label="Bölümler"></nav>
+ <section class="playarea">
+  <div id="scene" class="scene" data-stage="0" role="group" aria-label="Okul girişinin oyun sahnesi">
+   <div class="scene-tag"><strong id="sceneTitle">1. OKUL GİRİŞİ</strong><span id="objective">Görev 1 / 12</span></div>
+   <div class="scene-counter" id="actionCounter" hidden></div>
+   <div id="sceneContent" class="scene-content"></div>
+   <div class="toast" id="sceneToast" aria-live="polite" hidden></div>
+  </div>
+  <section class="mission" aria-label="Görev ve yanıtlar">
+   <div class="mission-head"><span class="pill" id="missionLabel">FARK ET</span><span class="stage-dots" id="questionDots" aria-label="Bölüm görevlerinin ilerlemesi"></span></div>
+   <h2 id="prompt" tabindex="-1"></h2><p id="instruction"></p>
+   <div class="options" id="options"></div>
+   <div class="feedback" id="feedback" role="status" aria-live="polite"></div>
+   <div class="action-footer"><button class="primary" id="next" type="button" hidden>Devam et →</button><button class="secondary" id="retryLeague" type="button" hidden>Puanı yeniden kaydet</button></div>
+   <p id="leagueResult" class="league" aria-live="polite"></p>
+  </section>
+ </section>
+ <footer><span>Birlikte daha erişilebilir bir okul!</span><small>4 bölüm · 12 görev · İlk doğru yanıt +10 puan · En çok 120 puan</small></footer>
+</main>
+<script type="module" src="engelsiz-okul.js?v=20261228"></script>
+</body></html>

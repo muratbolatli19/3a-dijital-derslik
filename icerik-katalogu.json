@@ -10,6 +10,22 @@
   ],
   "items": [
     {
+      "id": "hb-engelsiz-okul-v1",
+      "kind": "game",
+      "subject": "Hayat Bilgisi",
+      "title": "🏫 Engelsiz Okul",
+      "description": "4 sahne · 12 görev · Rampayı aç, yazıyı büyüt, kitapları ulaşılabilir rafa yerleştir, yön levhasını doğru konuma koy · İlk doğru yanıt +10 (en çok 120 puan)",
+      "learning_outcome": "HB.3.3.2. Yardıma ihtiyacı olan bireylerin yaşamını kolaylaştırmak için fikirlerini eyleme dönüştürebilme",
+      "url": "engelsiz-okul.html?v=20261228",
+      "version": 1,
+      "visibility": "shared",
+      "published": true,
+      "score_policy": {
+        "correct": 10,
+        "wrong": 0
+      }
+    },
+    {
       "id": "mat-kutle-kasifleri-v1",
       "kind": "game",
       "subject": "Matematik",

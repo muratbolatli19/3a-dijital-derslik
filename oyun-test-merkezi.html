@@ -25,6 +25,9 @@ async function loadGames(){
   if(!response.ok)throw Error('Katalog alınamadı');
   const catalog=await response.json();
   games=(catalog.items||[]).filter(item=>item.kind==='game'&&item.published===true&&item.visibility==='shared');
+  // Engelsiz Okul is scheduled by its database publication state, not the static catalog.
+  const access=await db.from('class_games').select('published').eq('id','hb-engelsiz-okul-v1').maybeSingle();
+  if(access.error||access.data?.published!==true)games=games.filter(item=>item.id!=='hb-engelsiz-okul-v1');
  }catch(e){
   root.textContent='Oyun kataloğu yüklenemedi. Sayfayı yenileyip tekrar deneyin.';
   console.warn('İçerik kataloğu:',e);return;
