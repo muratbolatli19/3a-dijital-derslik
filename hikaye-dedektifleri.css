@@ -19,3 +19,22 @@
 }
 /* Classroom projectors: keep the entire playing area and case indicators above footer. */
 @media(min-width:761px) and (max-height:780px){#game{max-height:none;padding-top:11px;padding-bottom:12px;gap:12px}.notebook{min-height:0;padding:14px 25px}.notebook-head{font-size:12px}#prompt{font-size:clamp(26px,3vw,40px);margin-top:7px}#instruction{font-size:15px;margin-bottom:6px}.story-area{min-height:180px}.story{font-size:clamp(21px,2.45vw,32px);line-height:1.62;padding:7px}.feedback{min-height:45px;font-size:14px;padding:8px;margin-top:8px}.mission-panel{gap:8px}.clues{gap:8px}.clue{min-height:55px;padding:8px 10px}.clue .symbol{font-size:25px}.clue b{font-size:26px}.cardhead{padding:4px 0}.heat-panel{padding:8px 10px}.hint{padding:6px 8px;font-size:12px}.case-dot{height:26px;min-width:26px}.cases{gap:7px}.primary,.secondary{padding:8px 14px}}
+
+/* Keep the approved character artwork and magnifier outside the notebook. */
+@media(min-width:761px){
+ body{background-size:100% auto;background-repeat:no-repeat;background-position:center center}
+ #game{grid-template-columns:minmax(0,33vw) minmax(310px,1fr) minmax(190px,22vw);gap:clamp(8px,1vw,18px);padding-right:1.6vw}
+ .notebook{padding-left:clamp(19px,2vw,32px);padding-right:clamp(15px,2vw,32px)}
+ .story{font-size:clamp(22px,2.33vw,37px);line-height:1.62}
+}
+@media(min-width:761px) and (max-width:1000px){
+ #game{grid-template-columns:minmax(0,32vw) minmax(270px,1fr) minmax(165px,22vw);gap:8px}
+ .notebook{padding-inline:16px}
+ .story{font-size:clamp(21px,2.6vw,27px)}
+ .clue b{font-size:20px}
+ .clue .symbol{font-size:21px}
+}
+@media(max-width:760px){
+ .character{height:104px;background-position:left 54%;background-size:auto 155px}
+}
+#prompt{overflow-wrap:anywhere}
