@@ -25,9 +25,11 @@ async function loadGames(){
   if(!response.ok)throw Error('Katalog alınamadı');
   const catalog=await response.json();
   games=(catalog.items||[]).filter(item=>item.kind==='game'&&item.published===true&&item.visibility==='shared');
-  // Engelsiz Okul is scheduled by its database publication state, not the static catalog.
-  const access=await db.from('class_games').select('published').eq('id','hb-engelsiz-okul-v1').maybeSingle();
-  if(access.error||access.data?.published!==true)games=games.filter(item=>item.id!=='hb-engelsiz-okul-v1');
+  // Weekly new games require their database publication flag as well as the catalog.
+  const gated=['hb-engelsiz-okul-v1','tr-hikaye-dedektifleri-v1'];
+  const access=await db.from('class_games').select('id,published').in('id',gated);
+  const open=new Set((access.error?[]:access.data||[]).filter(g=>g.published===true).map(g=>g.id));
+  games=games.filter(item=>!gated.includes(item.id)||open.has(item.id));
  }catch(e){
   root.textContent='Oyun kataloğu yüklenemedi. Sayfayı yenileyip tekrar deneyin.';
   console.warn('İçerik kataloğu:',e);return;
@@ -46,7 +48,7 @@ async function loadGames(){
    link.onclick=e=>{e.preventDefault();window.top.location.assign(link.href)};
    link.textContent=entry.title+' · Oyna';
    link.style.cssText='display:inline-block;font-weight:900;font-size:19px;padding:12px 0';
-   const note=document.createElement('p');note.textContent=entry.description||'Oyunu başlat';item.append(link,note);fold.append(item);
+   const note=document.createElement('p');note.textContent=entry.description||'Oyunu başlat';if(entry.id==='tr-hikaye-dedektifleri-v1'){const cover=document.createElement('img');cover.src='assets/hikaye-dedektifleri/kapak.webp';cover.alt='Hikâye Dedektifleri';cover.loading='lazy';cover.style.cssText='display:block;width:100%;max-width:280px;aspect-ratio:16/9;object-fit:cover;border-radius:10px;margin:0 0 4px';item.append(cover)}item.append(link,note);fold.append(item);
   }
   root.append(fold);
  }

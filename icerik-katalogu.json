@@ -10,6 +10,23 @@
   ],
   "items": [
     {
+      "id": "tr-hikaye-dedektifleri-v1",
+      "kind": "game",
+      "subject": "Türkçe",
+      "title": "🔎 Hikâye Dedektifleri",
+      "description": "3 hikâye · 12 ipucu · Büyüteçle yer, zaman, olay ve kişileri bul · İlk doğru yanıt +10 (en çok 120 puan)",
+      "learning_outcome": "Hikâyenin unsurlarını (yer, zaman, olay ve kişiler) belirleyebilme.",
+      "url": "hikaye-dedektifleri.html?v=20261229",
+      "cover": "assets/hikaye-dedektifleri/kapak.webp",
+      "version": 1,
+      "visibility": "shared",
+      "published": true,
+      "score_policy": {
+        "correct": 10,
+        "wrong": 0
+      }
+    },
+    {
       "id": "hb-engelsiz-okul-v1",
       "kind": "game",
       "subject": "Hayat Bilgisi",

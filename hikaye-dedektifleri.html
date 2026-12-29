@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#123c3b"><title>Hikâye Dedektifleri · Dijital Derslik</title><link rel="stylesheet" href="hikaye-dedektifleri.css?v=20261229"></head>
+<body>
+<header class="top">
+<a class="back" href="derslik.html" aria-label="Dijital Dersliğe dön">‹ <span>Dersliğe dön</span></a>
+<h1>🔎 HİKÂYE DEDEKTİFLERİ</h1>
+<div class="top-controls"><span id="score" class="score" aria-label="Oyun puanı">⭐ 0 / 120</span><button id="sound" type="button" aria-pressed="true" aria-label="Sesli dönütü kapat">🔊 <span>Ses</span></button><button id="full" type="button" aria-label="Tam ekran">⛶ <span>Tam ekran</span></button></div>
+</header>
+<main id="game" aria-label="Hikâye unsurları oyunu">
+<div class="character"><img class="mobile-brand" src="dijital-derslik-logo-seffaf.png" alt="Dijital Derslik"></div>
+<section class="notebook" id="notebook" aria-label="Hikâye defteri">
+ <div class="notebook-head"><span id="caseName" class="case-name"></span><span id="caseNum" class="case-num"></span></div>
+ <h2 id="prompt" tabindex="-1">YERİ BUL!</h2>
+ <p id="instruction"></p>
+ <div class="mobile-heat" aria-hidden="true"><span>🌡️ <b id="miniHeatLabel">SOĞUK</b></span><div class="mini-track"><i id="miniHeatMarker"></i></div></div>
+ <div id="storyArea" class="story-area"><p class="story" id="story"></p><div id="lens" class="lens" aria-hidden="true"><span id="lensGlass"></span></div></div>
+ <div class="feedback" id="feedback" role="status" aria-live="polite"></div>
+ <div class="actions"><button class="primary" id="next" type="button" hidden>Devam et →</button><button class="secondary" id="retryLeague" type="button" hidden>Puanı yeniden kaydet</button></div>
+ <p id="leagueResult" class="league" aria-live="polite"></p>
+</section>
+<aside class="mission-panel" aria-label="Dedektif görevleri">
+ <div class="cardhead"><span>İPUCU DOSYASI</span><strong id="progress">0 / 12</strong></div>
+ <div id="clueCards" class="clues"></div>
+ <div class="heat-panel"><div class="heat-status"><span>🌡️ Yakınlık</span><b id="heatLabel">SOĞUK</b></div><div id="heatMeter" class="heat-meter" role="meter" aria-label="Doğru ipucuna yakınlık" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="heatMarker" class="heat-marker"></div></div><div class="heat-caption"><span>SOĞUK</span><span>ILIK</span><span>SICAK</span></div></div>
+ <p class="hint">Büyüteci metinde gezdir veya ipucuna dokun. Yaklaştıkça sıcaklık artar!</p>
+ <div class="cases" id="cases" aria-label="Hikâye bölümleri"></div>
+</aside>
+</main>
+<footer><span>3/A · TÜRKÇE · 15. HAFTA</span><span>3 hikâye · 12 ipucu · İlk doğru yanıt +10 puan</span></footer>
+<script type="module" src="hikaye-dedektifleri.js?v=20261229"></script>
+</body></html>

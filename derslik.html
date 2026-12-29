@@ -1451,6 +1451,7 @@ async function renderStudentGameCategories(){
    const link=document.createElement('a');const url=String(game.url||'');
    if(!/^[a-z0-9-]+\.html(?:\?v=[a-z0-9-]+)?$/i.test(url)&&url!=='bilgi-macerasi.html?oyun=turkce'&&url!=='https://saat-kasifleri-murat.muratbolatli19.chatgpt.site/')continue;
    link.href=url==='kelime-galaksisi-15.html'?url+'?v=5':url;link.textContent='▶ Oyna';link.target='_blank';link.rel='noopener noreferrer';
+   if(game.id==='tr-hikaye-dedektifleri-v1'){const cover=document.createElement('img');cover.src='assets/hikaye-dedektifleri/kapak.webp';cover.alt='Hikâye Dedektifleri';cover.loading='lazy';cover.style.cssText='width:84px;height:50px;flex-shrink:0;object-fit:cover;border-radius:7px';item.append(cover);label.style.flex='1'}
    item.append(label,link);content.append(item)
   }
   details.append(content);root.append(details);

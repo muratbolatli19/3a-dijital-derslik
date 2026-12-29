@@ -21,7 +21,8 @@ WITH expected(game_id, expected_max) AS (VALUES
     ('tr-noktalama-kupasi-v1', 150),
     ('hb-mahalle-kasifleri-v1', 40),
     ('hb-dogruyu-vur-v1', 150),
-    ('hb-engelsiz-okul-v1', 120)
+    ('hb-engelsiz-okul-v1', 120),
+    ('tr-hikaye-dedektifleri-v1', 120)
 ), constraint_text AS (
  SELECT pg_get_constraintdef(oid) AS def, convalidated FROM pg_constraint
  WHERE conrelid='public.class_game_scores'::regclass AND conname='class_game_scores_score_check'
