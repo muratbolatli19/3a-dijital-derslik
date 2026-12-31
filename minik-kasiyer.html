@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minik Kasiyer | 3/A Dijital Derslik</title>
+<link rel="stylesheet" href="minik-kasiyer.css?v=2">
+</head>
+<body>
+<main id="app">
+<header class="topbar">
+<img class="logo" src="assets/minik-kasiyer/logo.png" alt="Süleymaniye Okulları Dijital Derslik">
+<div class="title"><span>MATEMATİK • PARALARIMIZ</span><h1>MİNİK KASİYER</h1></div>
+<div class="track"><div class="progress"><div id="dots" aria-hidden="true"></div><strong id="roundCount">1 / 8</strong></div><div class="points">★ <span id="score">0</span> / 150</div></div>
+<div class="tools"><button id="sound" aria-label="Sesi kapat" aria-pressed="true">🔊</button><button id="fullscreen" aria-label="Tam ekran">⛶</button></div>
+</header>
+<section id="start" class="start">
+<div class="start-art"><img src="assets/minik-kasiyer/kapak.webp" alt="Minik Kasiyer: gerçekçi market kasası, ürünler ve para çekmecesi"></div>
+<div class="start-card">
+<span class="small-pill">2 bölüm • 15 görev</span><h2>Alışverişe hazır mısın?</h2>
+<p>Önce müşteri ol: 8 alışverişte ürünlerin ücretini tam öde. Ardından kasiyer ol: 7 müşterinin para üstünü hazırla. İlk denemede doğru işlem 10 puan kazandırır.</p>
+<p id="previewNote" hidden>Ön izleme: Yıldız Ligi'ne puan yazılmaz.</p>
+<label id="demoLabel" hidden>Deneme adı (isteğe bağlı) <input id="demoName" maxlength="25" placeholder="Örnek: Deniz" autocomplete="off"></label>
+<button class="primary" id="begin">Alışverişe başla →</button>
+<a class="back" href="derslik.html">Dersliğe dön</a>
+</div>
+</section>
+<section id="play" hidden>
+<div class="mission"><span id="difficulty" class="small-pill">1. BÖLÜM • MÜŞTERİ</span><h2 id="mission">Ürünün ücretini tam öde!</h2><span class="mission-help" id="missionHelp">Cüzdanındaki paraları seç.</span></div>
+<div class="scene">
+<div class="terminal"><div class="terminal-top"><i></i> KASA EKRANI</div><div class="terminal-row"><span id="totalLabel">Toplam</span><strong id="total"></strong></div><div class="terminal-row"><span id="paidLabel">Ödenen</span><strong id="paid"></strong></div><div class="terminal-row question"><span id="changeLabel">Para üstü</span><strong id="change">? TL</strong></div><div class="terminal-note" id="terminalNote">Müşterinin ödemesine dikkat et.</div></div>
+<div class="products" id="products" aria-label="Alınan ürünler"></div>
+<div class="customer"><div id="portrait" class="portrait" role="img" aria-label="Müşteri"><img class="badge-logo" src="assets/minik-kasiyer/logo.png" alt=""></div><div class="payment" id="payment"></div><span class="customer-name" id="customerName"></span><span class="speech" id="speech"></span></div>
+</div>
+<div class="cash-area">
+<section class="drawer" aria-label="Kasa çekmecesi"><div class="drawer-title"><strong id="drawerTitle">CÜZDANIM</strong><span>Paraya dokun veya tıkla · 1 TL = 100 kuruş</span></div><div id="money" class="money-grid"><div id="notes" class="note-row"></div><div id="coins" class="coin-row"></div></div></section>
+<section class="tray"><div class="tray-head"><div><small id="trayTitle">ÖDEME TEPSİSİ</small><strong id="selected" aria-live="polite">0 TL</strong></div><button class="small" id="undo" aria-label="Son parayı geri al">↶ Geri al</button></div><div class="chosen" id="chosen" aria-label="Seçilen paralar"><span>Henüz para seçmedin.</span></div><div class="tray-actions"><button class="primary" id="submit">Para üstünü ver</button><button class="secondary" id="clear">Temizle</button><button class="primary" id="next" hidden>Sıradaki müşteri →</button></div></section>
+</div>
+<div class="feedback" id="feedback" role="status" aria-live="polite">Doğru paraları seç.</div>
+</section>
+<section id="transition" class="finish" hidden><div class="finish-card"><span class="medal">✓</span><h2>8 alışveriş tamamlandı!</h2><p id="sectionScore"></p><p>Artık kasanın arkasına geç ve 7 müşterinin para üstünü hazırla.</p><button class="primary" id="second">Kasiyer ol ve devam et →</button></div></section>
+<section id="finish" class="finish" hidden><div class="finish-card"><span class="medal">🏅</span><h2 id="congrats">Tebrikler, Kasiyer!</h2><p>8 alışverişi ve 7 para üstü işlemini tamamladın.</p><strong id="resultScore">0 / 150</strong><p id="resultDetail"></p><div id="leagueResult" role="status">Yıldız Ligi puanın kontrol ediliyor…</div><button id="retry" class="secondary" hidden>Puanı yeniden kaydet</button><button class="primary" id="restart">Yeniden oyna</button><a class="back" href="derslik.html">Dersliğe dön</a></div></section>
+<footer class="currency-source"><a href="https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB%2BTR/Main%2BMenu/Banknotlar/Dolasimdaki%2BBanknotlar/" target="_blank" rel="noopener">Banknot: TCMB (ÖRNEKTİR GEÇMEZ)</a> • <a href="https://darphane.gov.tr/turk-lirasi-ve-kurus" target="_blank" rel="noopener">Madenî para: Darphane</a></footer>
+</main>
+<script type="module" src="minik-kasiyer.js?v=2"></script>
+</body></html>
